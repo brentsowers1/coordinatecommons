@@ -12,6 +12,11 @@
 // (`css/pico.min.css`).
 import '@picocss/pico';
 
+// App-level style overrides layered on top of Pico -- currently just the
+// Nunito webfont + font-family override (see index.css). Imported after
+// Pico so its :root declarations take precedence.
+import './index.css';
+
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './components/App';

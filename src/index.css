@@ -1,0 +1,30 @@
+/* Nunito (Google Fonts) as the app's main font family.
+ *
+ * Loaded via a CSS @import rather than a <link> in index.html so the
+ * webfont and the rule that uses it live together in one place. Vite
+ * hoists this external @import to the top of the bundled stylesheet
+ * (CSS requires @import to precede all other rules), so it stays valid
+ * after bundling even though this file is concatenated after Pico's CSS.
+ *
+ * Imported AFTER '@picocss/pico' in src/index.jsx, so this :root block
+ * wins over Pico's own :root defaults (equal specificity, later wins).
+ *
+ * Why override --pico-font-family and not --pico-font-family-sans-serif:
+ * Pico declares the sans-serif stack once and uses it in exactly one
+ * place, to populate --pico-font-family (pico.css lines 12-14), which is
+ * what every element-level `font-family` rule actually reads. Prepending
+ * Nunito here and falling back to var(--pico-font-family-sans-serif)
+ * keeps Pico's existing stack as the fallback chain without copying it
+ * (so it can't drift if Pico changes it) -- i.e. if Nunito fails to load
+ * or is unavailable, text renders in exactly the font it used before.
+ *
+ * Monospace is deliberately unaffected: Pico re-sets
+ * --pico-font-family to its monospace stack in a `pre, code, kbd, samp`
+ * rule, which is more specific than this :root declaration, so code
+ * still renders monospace.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap');
+
+:root {
+  --pico-font-family: "Nunito", var(--pico-font-family-sans-serif);
+}
