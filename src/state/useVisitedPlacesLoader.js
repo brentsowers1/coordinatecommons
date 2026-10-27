@@ -171,6 +171,16 @@ export function updateVisitedPlacesCache(placeCategory, visitedPlaceIds) {
 }
 
 /**
+ * Clears authenticated visited-place data at a session boundary. The
+ * in-flight map is cleared too so a later login cannot reuse a request that
+ * belongs to the previous session.
+ */
+export function clearVisitedPlacesCache() {
+  visitedPlacesCacheByCategory.clear();
+  inFlightRequestsByCategory.clear();
+}
+
+/**
  * Module-level map of in-flight `listVisitedPlaces` promises, keyed by
  * `placeCategory`. `visitedPlacesCacheByCategory` above only ever holds
  * *completed* (`status: 'ready'`) results, so on its own it cannot prevent

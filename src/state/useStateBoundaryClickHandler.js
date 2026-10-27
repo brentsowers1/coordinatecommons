@@ -74,6 +74,8 @@ const defaultApiClient = {
  */
 export function useStateBoundaryClickHandler(apiClient = defaultApiClient) {
   const [session] = useSession();
+  const sessionRef = React.useRef(session);
+  sessionRef.current = session;
   const [selectedPlaceCategory] = useSelectedPlaceCategory();
   const [visitedPlaceIdsByCategory, setVisitedPlaceIdsByCategory] = useVisitedPlaceIdsByCategory();
   const [pendingPlaceIds, setPendingPlaceIds] = usePendingPlaceIds();
@@ -114,6 +116,12 @@ export function useStateBoundaryClickHandler(apiClient = defaultApiClient) {
       // state, and surface a toast error if the save failed/timed out and
       // was reverted (Requirements 5.3, 9.4).
       result.settle().then((settled) => {
+        // A save started before logout must not repopulate the shared store
+        // after the session boundary has cleared it.
+        if (sessionRef.current !== session) {
+          return;
+        }
+
         setVisitedPlaceIdsByCategory((previous) => ({
           ...previous,
           [selectedPlaceCategory]: settled.visitedPlaceIdsForCategory,

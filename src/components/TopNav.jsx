@@ -26,10 +26,9 @@
 //     `TopNav` reads `useSession`/`useVisitedPlaceIdsByCategory`/
 //     `useSignOutReason` itself (matching LoginPromptBanner.jsx's own
 //     pattern of reading shared state directly), calls `handleLogout()`
-//     from `sessionHandlers.js`, and applies its full return value
-//     (`{ session, visitedStateIds, signOutReason }`) to those three
-//     setters directly -- `visitedStateIds` is merged into only the
-//     `'us-state'` slice of `useVisitedPlaceIdsByCategory` (task 21.1).
+//     from `sessionHandlers.js`, clears every category in the visited-place
+//     and pending-place stores, invalidates authenticated loader data, and
+//     applies the sign-out reason.
 //
 // All three are `<a href="#">` anchors, not `<button>` elements -- this is
 // a deliberate, explicit choice (superseding this file's original
@@ -67,8 +66,14 @@
 // `<a>` elements themselves, their `data-testid`s, `onClick` handlers, and
 // the `href="#"` + `preventDefault()` pattern are unchanged.
 
-import { useSession, useVisitedPlaceIdsByCategory, useSignOutReason } from '../state/sharedState';
+import {
+  useSession,
+  useVisitedPlaceIdsByCategory,
+  usePendingPlaceIds,
+  useSignOutReason,
+} from '../state/sharedState';
 import { handleLogout } from '../services/sessionHandlers';
+import { clearVisitedPlacesCache } from '../state/useVisitedPlacesLoader';
 import { MyPlacesControl } from './MyPlacesControl';
 
 /**
@@ -84,6 +89,7 @@ import { MyPlacesControl } from './MyPlacesControl';
 export function TopNav({ onNavigateHome, onNavigateToMapPage, onRequestLogin }) {
   const [session, setSession] = useSession();
   const [, setVisitedPlaceIdsByCategory] = useVisitedPlaceIdsByCategory();
+  const [, setPendingPlaceIds] = usePendingPlaceIds();
   const [, setSignOutReason] = useSignOutReason();
 
   function handleHomeClick(event) {
@@ -100,13 +106,20 @@ export function TopNav({ onNavigateHome, onNavigateToMapPage, onRequestLogin }) 
     event.preventDefault();
     const result = handleLogout();
     setSession(result.session);
-    // Task 21.1: handleLogout() still returns a flat `{ [stateId]: true }`
-    // map scoped to US states; apply it to only the 'us-state' slice of
-    // the per-category store so existing behavior is unchanged.
-    setVisitedPlaceIdsByCategory((previous) => ({
-      ...previous,
-      'us-state': result.visitedStateIds,
-    }));
+    // Logout is a complete session boundary: clear every category rather
+    // than only the currently historical US-state slice. This immediately
+    // updates both the map overlay and the visit-status lists.
+    setVisitedPlaceIdsByCategory({
+      'us-state': {},
+      'canada-state': {},
+      country: {},
+    });
+    setPendingPlaceIds({
+      'us-state': {},
+      'canada-state': {},
+      country: {},
+    });
+    clearVisitedPlacesCache();
     setSignOutReason(result.signOutReason);
   }
 
