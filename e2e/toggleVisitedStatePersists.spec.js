@@ -294,6 +294,21 @@ async function logIn(page, username, password) {
 }
 
 /**
+ * Reads a numeric visited-place count from My Page. The count starts as an
+ * em dash while the category loaders are running, so wait for digits rather
+ * than assuming the page is ready when its heading appears.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {'us-state' | 'canada-state' | 'country'} placeCategory
+ * @returns {Promise<number>}
+ */
+async function readMyPageVisitedCount(page, placeCategory) {
+  const count = page.getByTestId(`my-page-visited-count-${placeCategory}`);
+  await expect(count).toHaveText(/^\d+$/, { timeout: 20_000 });
+  return Number((await count.textContent()).trim());
+}
+
+/**
  * Reads the State_Info_Panel's current text content
  * (`data-testid="state-info-panel-content"`, rendered as
  * `` `${name} — ${visited ? 'Visited' : 'Not visited'}` `` per
@@ -418,6 +433,16 @@ test.describe('toggling a visited state persists through the real Visit_Record_A
         .toBe(true);
     }
 
+    // Capture the account's current US-state count after normalization.
+    // This account may already have other visited states, so the assertion
+    // compares against a baseline rather than assuming the count is zero.
+    await page.getByTestId('nav-my-page-link').click();
+    await expect(page).toHaveURL(/\/mypage\/?$/);
+    const baselineUsStateCount = await readMyPageVisitedCount(page, 'us-state');
+    await page.getByTestId('nav-home-link').click();
+    await expect(page).toHaveURL(/\/?$/);
+    await waitForMapReady(page);
+
     // --- Step 1: mark the state as visited -----------------------------
     await page.mouse.click(targetX, targetY);
     await expect(page.getByTestId('state-info-panel-content')).toHaveText(
@@ -486,8 +511,19 @@ test.describe('toggling a visited state persists through the real Visit_Record_A
       )
       .toBe(true);
 
+    // The mark persisted through the reload, so My Page should now report
+    // exactly one more visited US state than the post-normalization baseline.
+    await page.getByTestId('nav-my-page-link').click();
+    await expect(page).toHaveURL(/\/mypage\/?$/);
+    await expect(page.getByTestId('my-page')).toBeVisible();
+    expect(await readMyPageVisitedCount(page, 'us-state')).toBe(baselineUsStateCount + 1);
+    await page.getByTestId('nav-home-link').click();
+    await expect(page).toHaveURL(/\/?$/);
+    await waitForMapReady(page);
+
     // --- Step 3: unmark the state ---------------------------------------
-    await page.mouse.click(targetXAfterReload1, targetYAfterReload1);
+    const { x: targetXAfterMyPage, y: targetYAfterMyPage } = await getTargetStatePagePosition(page);
+    await page.mouse.click(targetXAfterMyPage, targetYAfterMyPage);
     await expect(page.getByTestId('state-info-panel-content')).toHaveText(
       expectedInfoPanelText(false)
     );
@@ -496,7 +532,7 @@ test.describe('toggling a visited state persists through the real Visit_Record_A
       .poll(
         async () =>
           isMatchingFillColor(
-            await getPolygonFillColorAtPoint(page, targetXAfterReload1, targetYAfterReload1),
+            await getPolygonFillColorAtPoint(page, targetXAfterMyPage, targetYAfterMyPage),
             NOT_VISITED_FILL_COLOR
           ),
         { timeout: 10_000 }
@@ -529,5 +565,13 @@ test.describe('toggling a visited state persists through the real Visit_Record_A
         { timeout: 10_000 }
       )
       .toBe(true);
+
+    // My Page should return to the original count after the unmark is
+    // persisted, proving the count follows the place that was clicked in
+    // both directions.
+    await page.getByTestId('nav-my-page-link').click();
+    await expect(page).toHaveURL(/\/mypage\/?$/);
+    await expect(page.getByTestId('my-page')).toBeVisible();
+    expect(await readMyPageVisitedCount(page, 'us-state')).toBe(baselineUsStateCount);
   });
 });
