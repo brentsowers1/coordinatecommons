@@ -145,54 +145,97 @@
 // on the same centered container.
 
 import React from 'react';
-import { useSession } from '../state/sharedState';
+import { useSession, useSelectedPlaceCategory } from '../state/sharedState';
+import { parsePath, pathForRoute } from '../routing/routes';
 import { TopNav } from './TopNav';
 import { MapPage } from './MapPage';
+import { MyPage } from './MyPage';
+import { PlaceEditorPage } from './PlaceEditorPage';
 import { LoginPage } from './LoginPage';
 import { SignUpPage } from './SignUpPage';
 
 export function AuthGate() {
   const [session] = useSession();
-  const [currentPage, setCurrentPage] = React.useState('map'); // 'map' | 'login' | 'signup'
+  const [, setSelectedPlaceCategory] = useSelectedPlaceCategory();
+  const [route, setRoute] = React.useState(() => {
+    const pathname = typeof window === 'undefined' ? '/' : window.location.pathname;
+    return parsePath(pathname);
+  });
   const [loginPageMessage, setLoginPageMessage] = React.useState(null);
+  const previousSessionRef = React.useRef(session);
 
-  // Requirements 1.6/1.7: once authentication succeeds (session goes from
-  // null to non-null), automatically return to MapPage. A successful login
-  // is also the natural point at which a lingering sign-up success message
-  // (see module comment above) stops being relevant, so it is cleared here
-  // too.
   React.useEffect(() => {
-    if (session) {
-      setCurrentPage('map');
+    function handlePopState() {
+      setRoute(parsePath(window.location.pathname));
+    }
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigate = React.useCallback((nextRoute) => {
+    const nextPath = pathForRoute(nextRoute);
+    const isUrlRoute = ['map', 'mypage', 'editor'].includes(nextRoute.page);
+
+    if (isUrlRoute && typeof window !== 'undefined') {
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState({}, '', nextPath);
+      }
+    }
+
+    setRoute({ ...nextRoute, pathname: nextPath });
+  }, []);
+
+  // Keep the shared category synchronized for direct loads and browser
+  // Back/Forward navigation to a category editor URL.
+  React.useEffect(() => {
+    if (route.page === 'editor') {
+      setSelectedPlaceCategory(route.placeCategory);
+    }
+  }, [route.page, route.placeCategory, setSelectedPlaceCategory]);
+
+  // A successful login returns to the map, but opening /mypage or an editor
+  // URL with an already-existing session should keep that requested route.
+  React.useEffect(() => {
+    const signedInNow = session && !previousSessionRef.current;
+    previousSessionRef.current = session;
+
+    if (signedInNow) {
+      navigate({ page: 'map' });
       setLoginPageMessage(null);
     }
-  }, [session]);
+  }, [navigate, session]);
 
   function handleSignUpComplete(message) {
     setLoginPageMessage(message);
-    setCurrentPage('login');
+    navigate({ page: 'login' });
   }
 
   let page;
-  if (currentPage === 'login') {
+  if (route.page === 'login') {
     page = (
       <LoginPage
-        onRequestSignUp={() => setCurrentPage('signup')}
+        onRequestSignUp={() => navigate({ page: 'signup' })}
         successMessage={loginPageMessage}
       />
     );
-  } else if (currentPage === 'signup') {
+  } else if (route.page === 'signup') {
     page = <SignUpPage onSignUpComplete={handleSignUpComplete} />;
+  } else if (route.page === 'mypage') {
+    page = <MyPage onNavigateToEditor={(placeCategory) => navigate({ page: 'editor', placeCategory })} />;
+  } else if (route.page === 'editor') {
+    page = (
+      <PlaceEditorPage
+        placeCategory={route.placeCategory}
+        onRequestLogin={() => navigate({ page: 'login' })}
+        onRequestSignUp={() => navigate({ page: 'signup' })}
+      />
+    );
   } else {
-    // The two callbacks are forwarded straight through MapPage -> MapView
-    // to LoginPromptBanner's "Log in" / "sign up for an account" links
-    // (Requirement 9.2) -- deliberately the SAME transitions already used
-    // by TopNav's login control and LoginPage's sign-up link above, since
-    // both just mean "show Login_Page" / "show Sign_Up_Page".
     page = (
       <MapPage
-        onRequestLogin={() => setCurrentPage('login')}
-        onRequestSignUp={() => setCurrentPage('signup')}
+        onRequestLogin={() => navigate({ page: 'login' })}
+        onRequestSignUp={() => navigate({ page: 'signup' })}
       />
     );
   }
@@ -201,9 +244,10 @@ export function AuthGate() {
     <>
       <header className="container">
         <TopNav
-          onNavigateHome={() => setCurrentPage('map')}
-          onNavigateToMapPage={() => setCurrentPage('map')}
-          onRequestLogin={() => setCurrentPage('login')}
+          onNavigateHome={() => navigate({ page: 'map' })}
+          onNavigateToMyPage={() => navigate({ page: 'mypage' })}
+          onNavigateToMapPage={() => navigate({ page: 'map' })}
+          onRequestLogin={() => navigate({ page: 'login' })}
         />
       </header>
       <main className="container">{page}</main>

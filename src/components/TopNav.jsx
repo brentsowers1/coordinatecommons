@@ -7,22 +7,19 @@
 //     owner of the `currentPage` navigation-state enum, so this
 //     control never touches that state directly; it just asks the parent
 //     to navigate home (`() => setCurrentPage('map')`, per AuthGate.jsx).
-//   - `MyPlacesControl` (task 24.4, Requirement 13.1): positioned between
-//     the home control and the login/logout control in DOM order, and
-//     grouped together with the login/logout control in the same trailing
-//     `<ul>` so the two are visually grouped on the right side of the nav
-//     (see the Pico.css markup note below). `TopNav` accepts an
-//     `onNavigateToMapPage` prop and passes it straight through to
-//     `MyPlacesControl`'s own identically-named prop -- `TopNav` has no
-//     navigation-state concept of its own (see the home-control bullet
-//     above), so it forwards the callback exactly as `AuthGate` wires it
-//     (`() => setCurrentPage('map')`, the same callback backing
-//     `onNavigateHome`).
+//   - "My Page": a URL-backed summary page at `/mypage`, positioned
+//     immediately to the left of `MyPlacesControl`.
+//   - `MyPlacesControl` (task 24.4, Requirement 13.1): positioned after
+//     "My Page" and before the login/logout control in DOM order, and
+//     grouped with both in the same trailing `<ul>` so the controls stay
+//     visually together on the right side of the nav (see the Pico.css
+//     markup note below). `TopNav` accepts an `onNavigateToMapPage` prop
+//     and passes it straight through to the control.
 //   - "Log in": rendered only when there is no session. Calls
-//     `onRequestLogin` when clicked (`() => setCurrentPage('login')`, per
-//     AuthGate.jsx). This replaces MapPage's former inline login control.
+//     `onRequestLogin` when clicked. This replaces MapPage's former inline
+//     login control.
 //   - "Log out": rendered only when there IS a session. Unlike the other
-//     two controls, logout doesn't need a callback from the parent --
+//     controls, logout doesn't need a callback from the parent --
 //     `TopNav` reads `useSession`/`useVisitedPlaceIdsByCategory`/
 //     `useSignOutReason` itself (matching LoginPromptBanner.jsx's own
 //     pattern of reading shared state directly), calls `handleLogout()`
@@ -30,18 +27,10 @@
 //     and pending-place stores, invalidates authenticated loader data, and
 //     applies the sign-out reason.
 //
-// All three are `<a href="#">` anchors, not `<button>` elements -- this is
-// a deliberate, explicit choice (superseding this file's original
-// button-based reasoning): there are still no real distinct URLs in this
-// SPA (no router exists), so each `onClick` handler calls
-// `event.preventDefault()` first to stop the browser from jumping to the
-// top of the page / appending a bare `#` to the URL, then performs the
-// exact same navigation logic a `<button>` would have. Known tradeoff:
-// unlike a real anchor pointing at a real destination, an `href="#"` link
-// driven entirely by `preventDefault()` + JS does not support "open in new
-// tab", middle-click, or right-click-copy-link the way a user might
-// expect from a link -- accepted here because the visual/semantic "link"
-// look was explicitly requested over button semantics.
+// Controls use anchors rather than buttons. Click handlers prevent the
+// browser's default navigation and delegate to AuthGate's route callbacks;
+// the My Page and edit links still expose their canonical URL destinations
+// through `href` for bookmarking and direct navigation.
 //
 // Pico.css markup: Pico's documented nav pattern (picocss.com/docs/nav)
 // styles a `<nav>` containing one or more `<ul>`/`<li>` groups -- Pico's
@@ -80,13 +69,20 @@ import { MyPlacesControl } from './MyPlacesControl';
  * @param {Object} props
  * @param {() => void} props.onNavigateHome - called when the "Coordinate
  *   Commons" control is clicked.
+ * @param {() => void} [props.onNavigateToMyPage] - called when the
+ *   "My Page" control is clicked.
  * @param {() => void} [props.onNavigateToMapPage] - passed straight
  *   through to `MyPlacesControl`'s identically-named prop; called after
  *   selecting any My_Places_Control option (Requirement 13.5).
  * @param {() => void} props.onRequestLogin - called when the "Log in"
  *   control is clicked (only rendered when there is no session).
  */
-export function TopNav({ onNavigateHome, onNavigateToMapPage, onRequestLogin }) {
+export function TopNav({
+  onNavigateHome,
+  onNavigateToMyPage,
+  onNavigateToMapPage,
+  onRequestLogin,
+}) {
   const [session, setSession] = useSession();
   const [, setVisitedPlaceIdsByCategory] = useVisitedPlaceIdsByCategory();
   const [, setPendingPlaceIds] = usePendingPlaceIds();
@@ -100,6 +96,13 @@ export function TopNav({ onNavigateHome, onNavigateToMapPage, onRequestLogin }) 
   function handleLoginClick(event) {
     event.preventDefault();
     onRequestLogin();
+  }
+
+  function handleMyPageClick(event) {
+    event.preventDefault();
+    if (onNavigateToMyPage) {
+      onNavigateToMyPage();
+    }
   }
 
   function handleLogoutClick(event) {
@@ -153,6 +156,11 @@ export function TopNav({ onNavigateHome, onNavigateToMapPage, onRequestLogin }) 
         </li>
       </ul>
       <ul>
+        <li>
+          <a href="/mypage" onClick={handleMyPageClick} data-testid="nav-my-page-link">
+            My Page
+          </a>
+        </li>
         <li>
           <MyPlacesControl onNavigateToMapPage={onNavigateToMapPage} />
         </li>
