@@ -25,29 +25,29 @@
   "homepage": "https://github.com/brentsowers1/coordinatecommons#readme",
   "dependencies": {
     "@picocss/pico": "2.1.1",
-    "amazon-cognito-identity-js": "6.3.20",
+    "amazon-cognito-identity-js": "6.3.22",
     "make-shared-state-hook": "1.3.0",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@babel/core": "8.0.1",
-    "@babel/preset-env": "8.0.2",
+    "@babel/core": "8.1.4",
+    "@babel/preset-env": "8.1.4",
     "@babel/preset-react": "8.0.1",
     "@eslint/js": "9.39.5",
-    "@playwright/test": "1.62.1",
-    "@testing-library/dom": "10.4.1",
-    "@testing-library/jest-dom": "7.0.1",
-    "@testing-library/react": "16.3.2",
-    "@vitejs/plugin-react": "6.1.0",
-    "babel-jest": "30.4.1",
+    "@playwright/test": "1.65.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@vitejs/plugin-react": "6.3.0",
+    "babel-jest": "30.5.2",
     "eslint": "9.39.5",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
-    "fast-check": "4.9.0",
-    "globals": "17.11.0",
-    "jest": "30.4.2",
-    "jest-environment-jsdom": "30.4.1",
-    "vite": "8.2.2"
+    "fast-check": "4.11.0",
+    "globals": "17.14.0",
+    "jest": "30.5.2",
+    "jest-environment-jsdom": "30.5.2",
+    "vite": "8.4.0"
   }
 }
