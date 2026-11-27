@@ -32,14 +32,11 @@
 //     authenticated user -- Map_View is what both should see day to day;
 //     nothing about being signed in should ever force Login_Page or
 //     Sign_Up_Page to appear.
-//   - `currentPage === 'login'`: render LoginPage. Reachable from TopNav's
-//     "Log in" control invoking `onRequestLogin` (passed down as
-//     `() => setCurrentPage('login')`), i.e. only from a deliberate user
-//     action (Requirement 1.2), from the unauthenticated LoginPromptBanner's
-//     "Log in" link (Requirement 9.2 -- the same `onRequestLogin`
-//     transition, forwarded through MapPage/MapView; see below), and from
-//     LoginPage itself being the destination Sign_Up_Page returns to on
-//     successful confirmation (see below).
+//   - `currentPage === 'login'`: render LoginPage. Reachable from the
+//     unauthenticated LoginPromptBanner's "Log in" link (Requirement 9.2 --
+//     the `onRequestLogin` transition is forwarded through MapPage/MapView;
+//     see below), and from LoginPage itself being the destination
+//     Sign_Up_Page returns to on successful confirmation (see below).
 //   - `currentPage === 'signup'`: render SignUpPage. Reachable by
 //     LoginPage's "Sign up" link invoking `onRequestSignUp` (passed down
 //     as `() => setCurrentPage('signup')`), per Requirement 12.1/12.2, and
@@ -97,31 +94,16 @@
 // MapPage/LoginPage/SignUpPage themselves stay free of any navigation
 // concept beyond the callback props AuthGate hands them.
 //
-// TopNav: AuthGate also renders `TopNav`, above whichever page it
-// currently renders, so the nav is visible on every page. TopNav is wired
-// to the same `currentPage` state AuthGate owns --
-// `onNavigateHome={() => setCurrentPage('map')}` (the "Coordinate Commons"
-// home control), `onNavigateToMapPage={() => setCurrentPage('map')}` (task
-// 24.4: forwarded straight through to `MyPlacesControl`'s identically-
-// named prop, called after any My_Places_Control selection per
-// Requirement 13.5 -- deliberately the same underlying callback as
-// `onNavigateHome`, since both just mean "show MapPage"), and
-// `onRequestLogin={() => setCurrentPage('login')}` (the "Log in" control,
-// replacing MapPage's former inline login control). Logout itself needs
-// no callback from AuthGate -- TopNav handles it internally via
-// `handleLogout()`.
+// TopNav: AuthGate renders `TopNav` only while a session exists. Signed-out
+// visitors use the login/sign-up links in LoginPromptBanner instead, so they
+// cannot select a place category from the header. The authenticated header
+// is wired to AuthGate's navigation callbacks; logout remains internal to
+// TopNav via `handleLogout()`.
 //
 // Pico.css layout landmarks: AuthGate is effectively the whole page body
-// (App renders nothing else), so its output is wrapped to match Pico's
-// own documented `<body><header>...</header><main class="container">...
-// </main></body>` pattern (see Pico's README/docs "Landmarks & section"
-// and "Container" pages) -- both `<header class="container">` (which
-// wraps `TopNav`) and `<main class="container">` (which wraps the current
-// page, `LoginPage`/`MapPage`) carry Pico's `container` class. This is
-// purely presentational: it gives both elements Pico's responsive
-// vertical spacing and gives the page content a centered, max-width
-// container, with no change to `currentPage`/`useSession` logic or to
-// `TopNav`/`MapPage`/`LoginPage`/`SignUpPage` themselves.
+// (App renders nothing else). Authenticated pages render a
+// `<header class="container">` around TopNav, and every page renders its
+// current content inside `<main class="container">`.
 //
 // `<header>` needs the explicit `container` class (matching `<main>`)
 // rather than relying on Pico's class-less semantic containers, because
@@ -230,13 +212,20 @@ export function AuthGate() {
   // URL with an already-existing session should keep that requested route.
   React.useEffect(() => {
     const signedInNow = session && !previousSessionRef.current;
+    const signedOutNow = !session && previousSessionRef.current;
     previousSessionRef.current = session;
 
     if (signedInNow) {
       navigate({ page: 'map' });
       setLoginPageMessage(null);
+    } else if (
+      !session && (route.page === 'map' || (signedOutNow && route.page !== 'shared'))
+    ) {
+      // A guest has no category picker, so the ordinary map always uses the
+      // guest default. Public links keep their URL-selected type.
+      setSelectedPlaceCategory('us-state');
     }
-  }, [navigate, session]);
+  }, [navigate, route.page, session, setSelectedPlaceCategory]);
 
   function handleSignUpComplete(message) {
     setLoginPageMessage(message);
@@ -284,15 +273,16 @@ export function AuthGate() {
 
   return (
     <>
-      <header className="container">
-        <TopNav
-          onNavigateHome={() => navigate({ page: 'map' })}
-          onNavigateToMyPage={() => navigate({ page: 'mypage' })}
-          onNavigateToMapPage={() => navigate({ page: 'map' })}
-          onRequestLogin={() => navigate({ page: 'login' })}
-          hidePersonalLinks={isGuestViewingPublicPlaces}
-        />
-      </header>
+      {session ? (
+        <header className="container">
+          <TopNav
+            onNavigateHome={() => navigate({ page: 'map' })}
+            onNavigateToMyPage={() => navigate({ page: 'mypage' })}
+            onNavigateToMapPage={() => navigate({ page: 'map' })}
+            onRequestLogin={() => navigate({ page: 'login' })}
+          />
+        </header>
+      ) : null}
       <main className="container">{page}</main>
     </>
   );

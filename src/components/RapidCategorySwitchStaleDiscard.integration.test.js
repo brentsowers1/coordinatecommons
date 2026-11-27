@@ -16,17 +16,10 @@
 //
 // Scenario design decisions (see task prompt for the full reasoning this
 // summarizes):
-//   - GUEST scenario, no login. Requirement 13.6 says the My_Places_Control
-//     (and thus category switching) is available to guests, and a guest
-//     still fully exercises usePlaceBoundariesLoader()'s stale-discard path
-//     (boundary data always loads regardless of auth). useVisitedPlacesLoader
-//     skips its own fetch entirely for a guest (Property 9), so this
-//     scenario does not exercise THAT loader's own stale-discard mechanism
-//     -- but task 26.5's Property 30 test already covers that mechanism
-//     thoroughly (with an authenticated session, at the hook level), so
-//     there is no marginal value in re-proving it here too. Staying
-//     guest-only keeps this already-tricky async/UI-driven test simpler
-//     (no login form to drive through first).
+//   - AUTHENTICATED scenario. Category switching is exposed through the
+//     authenticated TopNav, while the test's focus remains boundary-data
+//     stale-discard behavior. The mocked /visit responses are empty because
+//     visited-place loading is outside this scenario's scope.
 //   - Only the 'canada-state' boundary fetch is deferred/controllable in
 //     this test; 'us-state' (the initial category, whose fetch happens on
 //     first render) is allowed to resolve immediately via the fixture
@@ -175,6 +168,20 @@ function resetSharedState() {
   unmount();
 }
 
+function setAuthenticatedSession() {
+  function SessionSetter() {
+    const [, setSession] = useSession();
+    React.useEffect(() => {
+      setSession({ username: 'alice', accessToken: 'test-access-token', expiresAt: Date.now() + 100000 });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    return null;
+  }
+
+  const { unmount } = render(<SessionSetter />);
+  unmount();
+}
+
 // Probe reading the FULL useVisitedPlaceIdsByCategory() object (all 3
 // categories), so the test can assert on any of them, not just one slice.
 function VisitedPlaceIdsByCategoryProbe() {
@@ -240,7 +247,17 @@ describe('Rapid category switching with out-of-order mocked resolution (integrat
       let resolveCanadaFetch;
       let resolveCountryFetch;
 
+      setAuthenticatedSession();
+
       global.fetch = jest.fn((url) => {
+        if (typeof url === 'string' && url.includes('/visit')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve({ placesVisited: [] }),
+          });
+        }
+
         if (typeof url !== 'string') {
           return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(US_STATE_FIXTURE) });
         }
@@ -272,7 +289,7 @@ describe('Rapid category switching with out-of-order mocked resolution (integrat
         </>
       );
 
-      // Get the map script to 'ready' (guest scenario -- no login needed).
+      // Get the map script to 'ready' for the authenticated map view.
       const scriptTag = getMapScriptTag();
       await act(async () => {
         scriptTag.onload();

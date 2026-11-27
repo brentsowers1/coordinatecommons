@@ -7,8 +7,8 @@
 // one layer in isolation (each of those layers already has its own
 // dedicated unit/property tests elsewhere):
 //
-//   AuthGate (session === null) -> TopNav ("Log in" control) -> MapPage
-//     -> MapView (guest: no visited states fetch) -> user clicks "Log in"
+//   AuthGate (session === null) -> MapPage -> MapView (guest: no visited
+//     states fetch) -> user clicks LoginPromptBanner's "Log in" link
 //     -> LoginPage/LoginForm
 //       -> authenticationService.login() (mocked) resolves a Session
 //         -> LoginPage's handleLoginSuccess sets useSession + clears the
@@ -195,9 +195,9 @@ describe('Login followed by the Requirement 4 load (integration)', () => {
       </>
     );
 
-    // Guest phase: session is null, so TopNav shows the "Log in" control
-    // and MapView is rendering (guest path -- no /visit fetch yet).
-    expect(screen.getByTestId('nav-login-link')).toBeInTheDocument();
+    // Guest phase: session is null, so MapView renders the login prompt
+    // (guest path -- no /visit fetch yet).
+    expect(screen.getByTestId('login-prompt-login-link')).toBeInTheDocument();
     expect(screen.getByTestId('visited-state-ids-probe').textContent).toBe(JSON.stringify({}));
 
     // Get the map script rendered (task 12.2's loader) to 'ready' so
@@ -213,8 +213,8 @@ describe('Login followed by the Requirement 4 load (integration)', () => {
     // initial guest render.
     await waitFor(() => expect(screen.getByTestId('map-view')).toBeInTheDocument());
 
-    // Trigger the login control (Requirement 1.2).
-    fireEvent.click(screen.getByTestId('nav-login-link'));
+    // Trigger the login prompt link.
+    fireEvent.click(screen.getByTestId('login-prompt-login-link'));
     expect(screen.getByLabelText(/username/i)).toBeInTheDocument();
 
     // Mock a successful Cognito authentication.
@@ -230,9 +230,7 @@ describe('Login followed by the Requirement 4 load (integration)', () => {
     fireEvent.change(screen.getByLabelText(/password/i), {
       target: { value: 'correct-password' },
     });
-    // Scoped to the login form itself: TopNav also renders a "Log in"
-    // button (before the user is authenticated), so a page-wide query by
-    // accessible name would match both.
+    // Scoped to the login form itself so the submit control is unambiguous.
     const loginForm = screen.getByLabelText(/username/i).closest('form');
     fireEvent.click(within(loginForm).getByRole('button', { name: /log in/i }));
 

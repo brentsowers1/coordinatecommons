@@ -1,9 +1,9 @@
-// TopNav (design.md Component Tree: "AuthGate --> TopNav"; new top-level
-// navigation, always visible on every page).
+// TopNav (design.md Component Tree: "AuthGate --> TopNav"; top-level
+// navigation for authenticated users).
 //
-// Renders the home and login/logout controls on every page. "My Page" and
-// `MyPlacesControl` are hidden only for a signed-out visitor viewing a
-// public user's places, where they do not lead to that visitor's own data.
+// AuthGate renders this component only while a session exists. "My Page" and
+// `MyPlacesControl` can also be hidden when this component is used
+// standalone for a signed-out visitor viewing public places.
 
 import {
   useSession,

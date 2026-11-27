@@ -18,7 +18,7 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 
-import { useSession } from '../state/sharedState';
+import { useSession, useSelectedPlaceCategory } from '../state/sharedState';
 
 // The MapPage mock renders the REAL `LoginPromptBanner` with whatever
 // navigation callbacks AuthGate passes it, standing in for the
@@ -102,8 +102,10 @@ import { AuthGate } from './AuthGate';
 
 function ResetSession() {
   const [, setSession] = useSession();
+  const [, setSelectedPlaceCategory] = useSelectedPlaceCategory();
   React.useEffect(() => {
     setSession(null);
+    setSelectedPlaceCategory('us-state');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;
@@ -128,6 +130,31 @@ function SessionSetter() {
     >
       Sign in
     </button>
+  );
+}
+
+function SessionClearer() {
+  const [, setSession] = useSession();
+  return (
+    <button type="button" data-testid="clear-session" onClick={() => setSession(null)}>
+      Sign out
+    </button>
+  );
+}
+
+function SelectedPlaceCategoryControl() {
+  const [selectedPlaceCategory, setSelectedPlaceCategory] = useSelectedPlaceCategory();
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="set-country-category"
+        onClick={() => setSelectedPlaceCategory('country')}
+      >
+        Select countries
+      </button>
+      <div data-testid="selected-place-category">{selectedPlaceCategory}</div>
+    </>
   );
 }
 
@@ -156,25 +183,55 @@ describe('AuthGate', () => {
     expect(screen.getByTestId('mock-public-places-page')).toHaveTextContent(
       'alice:canada-state'
     );
-    expect(screen.getByTestId('mock-personal-navigation-hidden')).toBeInTheDocument();
+    expect(screen.queryByTestId('mock-top-nav')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('mock-public-places-signup-link'));
     expect(screen.getByTestId('mock-signup-page')).toBeInTheDocument();
   });
 
-  it('renders TopNav above both MapPage and LoginPage', () => {
-    render(<AuthGate />);
-    expect(screen.getByTestId('mock-top-nav')).toBeInTheDocument();
+  it('hides the top header while signed out, then renders it after login', () => {
+    render(
+      <>
+        <AuthGate />
+        <SessionSetter />
+      </>
+    );
 
-    fireEvent.click(screen.getByTestId('mock-login-control'));
+    expect(screen.queryByTestId('mock-top-nav')).not.toBeInTheDocument();
+    expect(document.querySelector('header')).toBeNull();
+
+    act(() => {
+      fireEvent.click(screen.getByTestId('set-session'));
+    });
+
     expect(screen.getByTestId('mock-top-nav')).toBeInTheDocument();
-    expect(screen.getByTestId('mock-login-page')).toBeInTheDocument();
+    expect(document.querySelector('header')).not.toBeNull();
   });
 
-  it('renders LoginPage after the login control is used (Requirement 1.2)', () => {
+  it('returns the map to US states when a user signs out after choosing another category', () => {
+    render(
+      <>
+        <AuthGate />
+        <SessionSetter />
+        <SessionClearer />
+        <SelectedPlaceCategoryControl />
+      </>
+    );
+
+    fireEvent.click(screen.getByTestId('set-session'));
+    fireEvent.click(screen.getByTestId('set-country-category'));
+    expect(screen.getByTestId('selected-place-category')).toHaveTextContent('country');
+
+    fireEvent.click(screen.getByTestId('clear-session'));
+
+    expect(screen.getByTestId('selected-place-category')).toHaveTextContent('us-state');
+    expect(screen.queryByTestId('mock-top-nav')).not.toBeInTheDocument();
+  });
+
+  it('renders LoginPage after the login-prompt link is used', () => {
     render(<AuthGate />);
 
-    fireEvent.click(screen.getByTestId('mock-login-control'));
+    fireEvent.click(screen.getByTestId('login-prompt-login-link'));
 
     expect(screen.getByTestId('mock-login-page')).toBeInTheDocument();
     expect(screen.queryByTestId('mock-map-page')).not.toBeInTheDocument();
@@ -188,7 +245,7 @@ describe('AuthGate', () => {
       </>
     );
 
-    fireEvent.click(screen.getByTestId('mock-login-control'));
+    fireEvent.click(screen.getByTestId('login-prompt-login-link'));
     expect(screen.getByTestId('mock-login-page')).toBeInTheDocument();
 
     act(() => {
@@ -199,11 +256,14 @@ describe('AuthGate', () => {
     expect(screen.queryByTestId('mock-login-page')).not.toBeInTheDocument();
   });
 
-  it('passes onNavigateToMapPage through to TopNav, navigating back to MapPage regardless of which page was showing (Requirement 13.5)', () => {
+  it('passes onNavigateToMapPage through to TopNav, navigating an authenticated user from LoginPage to MapPage (Requirement 13.5)', () => {
+    window.history.replaceState({}, '', '/login');
+    render(<SessionSetter />);
+    fireEvent.click(screen.getByTestId('set-session'));
     render(<AuthGate />);
 
-    fireEvent.click(screen.getByTestId('mock-login-control'));
     expect(screen.getByTestId('mock-login-page')).toBeInTheDocument();
+    expect(screen.getByTestId('mock-top-nav')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('mock-my-places-control'));
 
@@ -220,7 +280,7 @@ describe('AuthGate', () => {
     );
 
     // Login_Page -> Sign_Up_Page, via LoginPage's sign-up link.
-    fireEvent.click(screen.getByTestId('mock-login-control'));
+    fireEvent.click(screen.getByTestId('login-prompt-login-link'));
     fireEvent.click(screen.getByTestId('mock-signup-link'));
 
     expect(screen.getByTestId('mock-signup-page')).toBeInTheDocument();
@@ -278,7 +338,7 @@ describe('AuthGate', () => {
     );
 
     // Login_Page -> Sign_Up_Page -> back to Login_Page, with a message.
-    fireEvent.click(screen.getByTestId('mock-login-control'));
+    fireEvent.click(screen.getByTestId('login-prompt-login-link'));
     fireEvent.click(screen.getByTestId('mock-signup-link'));
     fireEvent.click(screen.getByTestId('mock-signup-complete'));
 
