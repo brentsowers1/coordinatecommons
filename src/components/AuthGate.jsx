@@ -146,6 +146,7 @@
 
 import React from 'react';
 import { useSession, useSelectedPlaceCategory } from '../state/sharedState';
+import { restoreSession } from '../services/authenticationService';
 import { parsePath, pathForRoute } from '../routing/routes';
 import { TopNav } from './TopNav';
 import { MapPage } from './MapPage';
@@ -155,7 +156,9 @@ import { LoginPage } from './LoginPage';
 import { SignUpPage } from './SignUpPage';
 
 export function AuthGate() {
-  const [session] = useSession();
+  const [session, setSession] = useSession();
+  const sessionRef = React.useRef(session);
+  sessionRef.current = session;
   const [, setSelectedPlaceCategory] = useSelectedPlaceCategory();
   const [route, setRoute] = React.useState(() => {
     const pathname = typeof window === 'undefined' ? '/' : window.location.pathname;
@@ -171,6 +174,33 @@ export function AuthGate() {
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Rehydrate the in-memory app session from Cognito's sessionStorage-backed
+  // session after a reload. Do not replace a session that was established by
+  // an active login while this asynchronous restore was in progress.
+  React.useEffect(() => {
+    let active = true;
+
+    restoreSession()
+      .then((restoredSession) => {
+        if (active && restoredSession && !sessionRef.current) {
+          // Mark this as restoration rather than a fresh login so a direct
+          // reload of /mypage or an editor URL keeps that requested route.
+          previousSessionRef.current = restoredSession;
+          setSession(restoredSession);
+        }
+      })
+      .catch(() => {
+        // Restore failures are treated as signed-out state.
+      });
+
+    return () => {
+      active = false;
+    };
+    // This runs once when AuthGate mounts; sessionRef prevents a late restore
+    // result from overwriting a newer login.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const navigate = React.useCallback((nextRoute) => {

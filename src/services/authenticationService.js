@@ -61,10 +61,24 @@ let cachedUserPool = null;
  */
 function getUserPool() {
   if (!cachedUserPool) {
-    cachedUserPool = new CognitoUserPool({
+    const poolOptions = {
       UserPoolId: config.cognito.userPoolId,
       ClientId: config.cognito.clientId,
-    });
+    };
+
+    // Cognito defaults to localStorage. Use sessionStorage instead so its
+    // tokens survive reloads in the current browser tab but normally expire
+    // when the tab/browser session ends.
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        poolOptions.Storage = window.sessionStorage;
+      }
+    } catch {
+      // Let the SDK fall back to its own storage implementation when the
+      // browser blocks access to sessionStorage.
+    }
+
+    cachedUserPool = new CognitoUserPool(poolOptions);
   }
   return cachedUserPool;
 }
@@ -142,9 +156,11 @@ export async function login(username, password) {
     throw { kind: 'INVALID_CREDENTIALS' };
   }
 
+  const userPool = getUserPool();
   const cognitoUser = new CognitoUser({
     Username: username.trim(),
-    Pool: getUserPool(),
+    Pool: userPool,
+    Storage: userPool.storage,
   });
 
   const authenticationDetails = new AuthenticationDetails({
@@ -193,6 +209,69 @@ export async function login(username, password) {
     return await Promise.race([authenticationPromise, timeoutPromise]);
   } finally {
     clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Restores the current Cognito session from sessionStorage after a page
+ * reload. Cognito can refresh an expired ID token using its stored refresh
+ * token, so callers receive the same app-level Session shape as login().
+ *
+ * Invalid or missing sessions resolve to null. Storage/configuration errors
+ * are treated as a signed-out state so startup never gets stuck on auth.
+ *
+ * @returns {Promise<{ username: string, accessToken: string, expiresAt: number } | null>}
+ */
+export function restoreSession() {
+  let cognitoUser;
+  try {
+    cognitoUser = getUserPool().getCurrentUser();
+  } catch {
+    return Promise.resolve(null);
+  }
+
+  if (!cognitoUser) {
+    return Promise.resolve(null);
+  }
+
+  return new Promise((resolve) => {
+    try {
+      cognitoUser.getSession((error, session) => {
+        if (error || !session || !session.isValid()) {
+          cognitoUser.signOut();
+          resolve(null);
+          return;
+        }
+
+        const idToken = session.getIdToken();
+        resolve({
+          username:
+            typeof cognitoUser.getUsername === 'function'
+              ? cognitoUser.getUsername()
+              : cognitoUser.username,
+          accessToken: idToken.getJwtToken(),
+          expiresAt: idToken.getExpiration() * 1000,
+        });
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+/**
+ * Clears Cognito's persisted current user and tokens. This is deliberately
+ * best-effort because the app must still complete its local logout if the
+ * SDK storage is unavailable or has already been cleared.
+ */
+export function signOutCurrentUser() {
+  try {
+    const cognitoUser = getUserPool().getCurrentUser();
+    if (cognitoUser) {
+      cognitoUser.signOut();
+    }
+  } catch {
+    // Local shared-state logout still proceeds when Cognito cleanup fails.
   }
 }
 
@@ -370,9 +449,11 @@ export async function confirmSignUp(username, confirmationCode) {
   const trimmedUsername = typeof username === 'string' ? username.trim() : '';
   const trimmedCode = typeof confirmationCode === 'string' ? confirmationCode.trim() : '';
 
+  const userPool = getUserPool();
   const cognitoUser = new CognitoUser({
     Username: trimmedUsername,
-    Pool: getUserPool(),
+    Pool: userPool,
+    Storage: userPool.storage,
   });
 
   const confirmPromise = new Promise((resolve, reject) => {

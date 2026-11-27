@@ -63,6 +63,7 @@ import {
 } from '../state/sharedState';
 import { handleLogout } from '../services/sessionHandlers';
 import { clearVisitedPlacesCache } from '../state/useVisitedPlacesLoader';
+import { signOutCurrentUser } from '../services/authenticationService';
 import { MyPlacesControl } from './MyPlacesControl';
 
 /**
@@ -108,6 +109,7 @@ export function TopNav({
   function handleLogoutClick(event) {
     event.preventDefault();
     const result = handleLogout();
+    signOutCurrentUser();
     setSession(result.session);
     // Logout is a complete session boundary: clear every category rather
     // than only the currently historical US-state slice. This immediately

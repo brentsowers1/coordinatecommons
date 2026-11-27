@@ -279,13 +279,19 @@ async function waitForMapReady(page) {
 }
 
 /**
- * Logs in via the real UI: clicks the "Log in" control (TopNav.jsx,
- * `data-testid="nav-login-link"`), fills LoginForm's username/password
- * fields, and submits. Waits for the map to reach its ready state
- * afterward (AuthGate.jsx returns to MapPage once useSession becomes
- * non-null, which then re-triggers MapView's own loader effects).
+ * Logs in via the real UI when the page is signed out. A same-tab reload
+ * may restore the Cognito session from sessionStorage, in which case the
+ * existing session is reused instead of submitting the login form again.
+ * Waits for the map to reach its ready state afterward.
  */
-async function logIn(page, username, password) {
+async function logIn(page, username, password, { reusePersistedSession = false } = {}) {
+  const logoutLink = page.getByTestId('nav-logout-link');
+  if (reusePersistedSession) {
+    await expect(logoutLink).toBeVisible({ timeout: 10_000 });
+    await waitForMapReady(page);
+    return;
+  }
+
   await page.getByTestId('nav-login-link').click();
   await page.locator('#login-username').fill(username);
   await page.locator('#login-password').fill(password);
@@ -478,7 +484,7 @@ test.describe('toggling a visited state persists through the real Visit_Record_A
     // optimistic value -- a fresh page load has no in-memory state at all.
     await page.goto('/');
     await waitForMapReady(page);
-    await logIn(page, username, password);
+    await logIn(page, username, password, { reusePersistedSession: true });
 
     const { x: targetXAfterReload1, y: targetYAfterReload1 } = await getTargetStatePagePosition(page);
     // Hover only (no click) -- a click here would toggle the state again
@@ -546,7 +552,7 @@ test.describe('toggling a visited state persists through the real Visit_Record_A
     // --- Step 4: reload, log in again, verify the unmark persisted -----
     await page.goto('/');
     await waitForMapReady(page);
-    await logIn(page, username, password);
+    await logIn(page, username, password, { reusePersistedSession: true });
 
     const { x: targetXAfterReload2, y: targetYAfterReload2 } = await getTargetStatePagePosition(page);
     await page.mouse.move(targetXAfterReload2, targetYAfterReload2);
