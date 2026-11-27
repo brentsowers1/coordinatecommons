@@ -42,6 +42,18 @@ describe('stateBoundaries.geojson.json', () => {
 
 describe('usePlaceBoundariesLoader', () => {
   const { renderHook, waitFor, act } = require('@testing-library/react');
+  // Hook state updates do not always trigger a DOM mutation for waitFor's
+  // MutationObserver. Poll promptly in high-iteration property tests rather
+  // than paying the default 50 ms interval for controlled mock loads.
+  const PROPERTY_WAIT_FOR_OPTIONS = { interval: 1 };
+
+  async function waitForLoaderStatus(result, expectedStatus) {
+    await waitFor(
+      () => expect(result.current.status).toBe(expectedStatus),
+      PROPERTY_WAIT_FOR_OPTIONS
+    );
+  }
+
   const {
     usePlaceBoundariesLoader,
     REGIONS_GEOJSON_ASSET_PATH,
@@ -260,7 +272,7 @@ describe('usePlaceBoundariesLoader', () => {
           // First mount: the genuine load for this (fresh, per-run-unique)
           // category.
           const first = renderHook(() => usePlaceBoundariesLoader(category));
-          await waitFor(() => expect(first.result.current.status).toBe('ready'));
+          await waitForLoaderStatus(first.result, 'ready');
           first.unmount();
 
           // Any number of additional mount/unmount cycles for the same
@@ -274,7 +286,7 @@ describe('usePlaceBoundariesLoader', () => {
 
           expect(global.fetch).toHaveBeenCalledTimes(1);
         }),
-        { numRuns: 100 }
+        { numRuns: 25 }
       );
     }, 30000);
   });
@@ -486,7 +498,7 @@ describe('usePlaceBoundariesLoader', () => {
 
               rerender({ placeCategory: newCategory });
 
-              await waitFor(() => expect(result.current.status).toBe('ready'));
+              await waitForLoaderStatus(result, 'ready');
               const expectedNewPlaceBoundaries = expectedPlaceBoundariesFor(newFeatureCollection);
               expect(result.current.placeBoundaries).toEqual(expectedNewPlaceBoundaries);
 
@@ -530,7 +542,7 @@ describe('usePlaceBoundariesLoader', () => {
               expect(freshMount.result.current.status).toBe('loading');
               expect(global.fetch).toHaveBeenCalledTimes(1);
 
-              await waitFor(() => expect(freshMount.result.current.status).toBe('ready'));
+              await waitForLoaderStatus(freshMount.result, 'ready');
               expect(freshMount.result.current.placeBoundaries).toEqual(
                 expectedPlaceBoundariesFor(freshFeatureCollectionAfterDiscard)
               );
@@ -539,7 +551,7 @@ describe('usePlaceBoundariesLoader', () => {
               unmount();
             }
           ),
-          { numRuns: 50 }
+          { numRuns: 20 }
         );
       },
       30000

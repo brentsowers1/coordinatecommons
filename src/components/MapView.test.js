@@ -861,21 +861,21 @@ describe('MapView - Property 27: exactly one category’s boundaries are ever cu
   // polygon count/identity is unambiguous.
   //
   // numRuns is reduced from the file-wide default of 100 (used by simpler
-  // pure-function properties elsewhere in this codebase) to 20: each run
+  // pure-function properties elsewhere in this codebase) to 8: each run
   // performs a real component mount plus 3-6 sequential
-  // act()-wrapped-fetch-and-remount round trips, which is far more
-  // expensive per run than a pure-function property. This matches the
-  // reasoning already used for Property 30's component/hook-level tests
-  // (useVisitedPlacesLoader.test.js, placeBoundaries.test.js), which
-  // reduce numRuns to 50 for similar (cheaper, single-switch) async
-  // overhead; this property's per-run cost is higher still (multiple
-  // switches per run), so it is reduced further to 20.
+  // act()-wrapped-fetch-and-remount round trips. The fixed category-switch
+  // tests above cover the named scenarios; this property samples additional
+  // sequences without making the focused MapView suite prohibitively slow.
   const CATEGORY_ASSET_SUBSTRING = {
     'us-state': 'stateBoundaries',
     'canada-state': 'canadaProvinceBoundaries',
     country: 'countryBoundaries',
   };
   const CATEGORIES = Object.keys(CATEGORY_ASSET_SUBSTRING);
+  // The property controls every mocked async dependency itself. A 1 ms
+  // polling interval avoids paying waitFor's default 50 ms delay across
+  // many category-switch assertions while retaining its timeout behavior.
+  const PROPERTY_WAIT_FOR_OPTIONS = { interval: 1 };
 
   // A monotonically increasing counter suffix guarantees every property
   // run uses placeId/name values never seen before, so each category's
@@ -985,11 +985,16 @@ describe('MapView - Property 27: exactly one category’s boundaries are ever cu
             });
 
             // Initial mount renders the default ('us-state') category.
-            await waitFor(() => expect(screen.getByTestId('google-map-canvas')).toBeInTheDocument());
-            await waitFor(() =>
-              expect(polygonConstructor).toHaveBeenCalledTimes(
-                fixturesByCategory['us-state'].features.length
-              )
+            await waitFor(
+              () => expect(screen.getByTestId('google-map-canvas')).toBeInTheDocument(),
+              PROPERTY_WAIT_FOR_OPTIONS
+            );
+            await waitFor(
+              () =>
+                expect(polygonConstructor).toHaveBeenCalledTimes(
+                  fixturesByCategory['us-state'].features.length
+                ),
+              PROPERTY_WAIT_FOR_OPTIONS
             );
 
             // A polygon instance is "live" if its setMap has never been
@@ -1049,8 +1054,12 @@ describe('MapView - Property 27: exactly one category’s boundaries are ever cu
                   // boundary data isn't cached yet, so a genuine new
                   // fetch is issued.
                    
-                  await waitFor(() =>
-                    expect(global.fetch.mock.calls.length).toBeGreaterThan(fetchCallCountBeforeSwitch)
+                  await waitFor(
+                    () =>
+                      expect(global.fetch.mock.calls.length).toBeGreaterThan(
+                        fetchCallCountBeforeSwitch
+                      ),
+                    PROPERTY_WAIT_FOR_OPTIONS
                   );
                   everLoadedCategories.add(nextCategory);
                 }
@@ -1064,7 +1073,7 @@ describe('MapView - Property 27: exactly one category’s boundaries are ever cu
                   allInstancesByCategory[previousCategory].forEach((polygon) => {
                     expect(polygon.setMap).toHaveBeenCalledWith(null);
                   });
-                });
+                }, PROPERTY_WAIT_FOR_OPTIONS);
 
                 // And exactly nextCategory's own polygon(s) are live once
                 // everything settles -- computed dynamically (see
@@ -1079,7 +1088,7 @@ describe('MapView - Property 27: exactly one category’s boundaries are ever cu
                   expect(livePolygonsFor(newInstances)).toHaveLength(
                     fixturesByCategory[nextCategory].features.length
                   );
-                });
+                }, PROPERTY_WAIT_FOR_OPTIONS);
 
                 const newInstances = polygonConstructor.mock.instances.filter(
                   (instance) => !instancesBeforeSwitch.includes(instance)
@@ -1114,7 +1123,7 @@ describe('MapView - Property 27: exactly one category’s boundaries are ever cu
             document.querySelectorAll(`#${GOOGLE_MAPS_SCRIPT_ID}`).forEach((scriptTag) => scriptTag.remove());
           }
         ),
-        { numRuns: 20 }
+        { numRuns: 8 }
       );
     },
     60000

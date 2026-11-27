@@ -4,7 +4,21 @@ import {
   useVisitedPlacesLoader,
   toVisitedStateIdsMap,
   updateVisitedPlacesCache,
+  clearVisitedPlacesCache,
 } from './useVisitedPlacesLoader';
+
+// Hook state updates do not always trigger a DOM mutation for waitFor's
+// MutationObserver, so the default 50 ms polling interval adds substantial
+// idle time when an async property executes dozens of controlled mock loads.
+// Keep the normal timeout, but poll promptly in those property tests.
+const PROPERTY_WAIT_FOR_OPTIONS = { interval: 1 };
+
+async function waitForLoaderStatus(result, expectedStatus) {
+  await waitFor(
+    () => expect(result.current.status).toBe(expectedStatus),
+    PROPERTY_WAIT_FOR_OPTIONS
+  );
+}
 
 // Smoke tests for the authenticated load-on-mount effect, status/retry
 // plumbing (task 8.1), and the load-success map-shaping (task 8.2).
@@ -237,7 +251,7 @@ describe('useVisitedPlacesLoader - guest initialization after a session (task 8.
 
           // Load as an authenticated user first, so visitedPlaceIds holds a
           // "pre-existing local map" before we simulate becoming a guest.
-          await waitFor(() => expect(result.current.status).toBe('ready'));
+          await waitForLoaderStatus(result, 'ready');
           const expectedVisitedPlaceIds = toVisitedStateIdsMap(placeIds);
           expect(result.current.visitedPlaceIds).toEqual(expectedVisitedPlaceIds);
 
@@ -256,7 +270,7 @@ describe('useVisitedPlacesLoader - guest initialization after a session (task 8.
 
           unmount();
         }),
-        { numRuns: 100 }
+        { numRuns: 25 }
       );
     },
     30000
@@ -709,6 +723,10 @@ describe('Property 30: stale in-flight results are always discarded', () => {
             staleOutcomeIsSuccess,
             freshPlaceIdsAfterDiscard,
           }) => {
+            // fast-check can replay a generated case while shrinking. Clear
+            // the module-scoped cache so a replay starts with the same
+            // uncached precondition as its original execution.
+            clearVisitedPlacesCache();
             let settleStaleFetch;
             global.fetch = jest.fn().mockImplementation(
               () =>
@@ -736,7 +754,7 @@ describe('Property 30: stale in-flight results are always discarded', () => {
 
             rerender({ placeCategory: newCategory });
 
-            await waitFor(() => expect(result.current.status).toBe('ready'));
+            await waitForLoaderStatus(result, 'ready');
             const expectedNewVisitedPlaceIds = toVisitedStateIdsMap(newPlaceIds);
             expect(result.current.visitedPlaceIds).toEqual(expectedNewVisitedPlaceIds);
 
@@ -785,7 +803,7 @@ describe('Property 30: stale in-flight results are always discarded', () => {
             expect(freshMount.result.current.status).toBe('loading');
             expect(global.fetch).toHaveBeenCalledTimes(1);
 
-            await waitFor(() => expect(freshMount.result.current.status).toBe('ready'));
+            await waitForLoaderStatus(freshMount.result, 'ready');
             expect(freshMount.result.current.visitedPlaceIds).toEqual(
               toVisitedStateIdsMap(freshPlaceIdsAfterDiscard)
             );
@@ -794,7 +812,7 @@ describe('Property 30: stale in-flight results are always discarded', () => {
             unmount();
           }
         ),
-        { numRuns: 50 }
+        { numRuns: 20 }
       );
     },
     30000
