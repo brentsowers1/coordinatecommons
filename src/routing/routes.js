@@ -4,6 +4,8 @@ const PLACE_CATEGORY_PATHS = new Map(
   PLACE_CATEGORIES.map((placeCategory) => [placeCategory, `/places/my/${placeCategory}`])
 );
 
+const PUBLIC_PLACES_PATH_PREFIX = '/places/';
+
 function normalizePath(pathname) {
   if (!pathname || pathname === '/') {
     return '/';
@@ -30,6 +32,22 @@ export function parsePath(pathname) {
     }
   }
 
+  if (normalizedPath.startsWith(PUBLIC_PLACES_PATH_PREFIX)) {
+    const pathParts = normalizedPath.slice(PUBLIC_PLACES_PATH_PREFIX.length).split('/');
+    const [encodedUsername, placeCategory] = pathParts;
+
+    if (pathParts.length === 2 && encodedUsername && isPlaceCategory(placeCategory)) {
+      try {
+        const username = decodeURIComponent(encodedUsername);
+        if (username && username !== 'my') {
+          return { page: 'shared', username, placeCategory, pathname: normalizedPath };
+        }
+      } catch {
+        // A malformed encoded username is treated like any other unknown URL.
+      }
+    }
+  }
+
   if (normalizedPath === '/login') {
     return { page: 'login', pathname: normalizedPath };
   }
@@ -48,6 +66,16 @@ export function pathForRoute(route) {
 
   if (route.page === 'editor' && isPlaceCategory(route.placeCategory)) {
     return PLACE_CATEGORY_PATHS.get(route.placeCategory);
+  }
+
+  if (
+    route.page === 'shared' &&
+    typeof route.username === 'string' &&
+    route.username.length > 0 &&
+    route.username !== 'my' &&
+    isPlaceCategory(route.placeCategory)
+  ) {
+    return `${PUBLIC_PLACES_PATH_PREFIX}${encodeURIComponent(route.username)}/${route.placeCategory}`;
   }
 
   if (route.page === 'login') {

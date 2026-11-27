@@ -102,11 +102,14 @@ function VisitedStatesColumn({ heading, regionsList, listTestId, itemTestId }) {
  * @param {Object} props
  * @param {import('../data/placeBoundaries').PlaceBoundary[]} [props.regions] - the
  *   currently loaded region list (defaults to `[]`).
+ * @param {{ [placeId: string]: true }} [props.visitedPlaceIdsOverride] -
+ *   optional public/shared state that must not enter the viewer's store.
  */
-export function PlaceVisitStatusLists({ regions = [] }) {
+export function PlaceVisitStatusLists({ regions = [], visitedPlaceIdsOverride }) {
   const [selectedPlaceCategory] = useSelectedPlaceCategory();
   const [visitedPlaceIdsByCategory] = useVisitedPlaceIdsByCategory();
-  const visitedPlaceIds = visitedPlaceIdsByCategory[selectedPlaceCategory];
+  const visitedPlaceIds =
+    visitedPlaceIdsOverride ?? visitedPlaceIdsByCategory[selectedPlaceCategory];
 
   const { visited, notVisited } = React.useMemo(
     () => partitionPlaceBoundariesByVisited(regions, visitedPlaceIds),

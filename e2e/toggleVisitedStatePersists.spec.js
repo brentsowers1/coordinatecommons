@@ -579,5 +579,46 @@ test.describe('toggling a visited state persists through the real Visit_Record_A
     await expect(page).toHaveURL(/\/mypage\/?$/);
     await expect(page.getByTestId('my-page')).toBeVisible();
     expect(await readMyPageVisitedCount(page, 'us-state')).toBe(baselineUsStateCount);
+
+    // The share URL uses the public username route. Verify it in a genuinely
+    // signed-out browser state and wait for both unauthenticated backend calls
+    // (`username -> UserId`, then public visits) before comparing the list.
+    const shareLink = page.getByTestId('my-page-share-us-state');
+    const sharePath = await shareLink.getAttribute('href');
+    expect(sharePath).toBe(`/places/${encodeURIComponent(username)}/us-state`);
+
+    await page.getByTestId('nav-logout-link').click();
+    await expect(page.getByTestId('nav-login-link')).toBeVisible();
+
+    const userLookupResponsePromise = page.waitForResponse((response) =>
+      response.url().includes('/user-attribute-public?')
+    );
+    const publicVisitsResponsePromise = page.waitForResponse((response) =>
+      response.url().includes('/visit-public?')
+    );
+
+    // Vite preview does not provide a production-host-style SPA fallback for
+    // nested URLs, so drive the same browser navigation through history and
+    // popstate while remaining fully signed out.
+    await page.evaluate((path) => {
+      globalThis.window.history.pushState({}, '', path);
+      globalThis.window.dispatchEvent(new globalThis.PopStateEvent('popstate'));
+    }, sharePath);
+    await waitForMapReady(page);
+
+    const [userLookupResponse, publicVisitsResponse] = await Promise.all([
+      userLookupResponsePromise,
+      publicVisitsResponsePromise,
+    ]);
+    expect(userLookupResponse.status()).toBe(200);
+    expect(publicVisitsResponse.status()).toBe(200);
+    expect((await userLookupResponse.request().allHeaders()).authorization).toBeUndefined();
+    expect((await publicVisitsResponse.request().allHeaders()).authorization).toBeUndefined();
+
+    await expect(page.getByTestId('public-places-page')).toBeVisible();
+    await expect(page.getByTestId('nav-login-link')).toBeVisible();
+    await expect(page.locator('[data-testid^="visited-state-item-"]')).toHaveCount(
+      baselineUsStateCount
+    );
   });
 });

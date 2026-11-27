@@ -93,6 +93,20 @@ describe('PlaceVisitStatusLists', () => {
     expect(screen.getByText('None yet')).toBeInTheDocument();
   });
 
+  it('uses a public override instead of the viewer shared-state slice', () => {
+    setUpSharedState({ visitedStateIds: { CA: true } });
+
+    render(
+      <PlaceVisitStatusLists
+        regions={REGIONS}
+        visitedPlaceIdsOverride={{ NY: true }}
+      />
+    );
+
+    expect(screen.getByTestId('visited-state-item-NY')).toBeInTheDocument();
+    expect(screen.getByTestId('not-visited-state-item-CA')).toBeInTheDocument();
+  });
+
   it('partitions using the Selected_Place_Category slice, not always the us-state slice', () => {
     // Populate the 'us-state' slice with CA visited, and the
     // 'canada-state' slice with NY -- reused here only as an arbitrary

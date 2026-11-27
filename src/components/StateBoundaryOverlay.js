@@ -90,14 +90,25 @@ function isGoogleMapsAvailable() {
  *   with the clicked region's `stateId` whenever a click hits a region.
  *   Defaults to a no-op; this is the extension point task 14.6 uses to
  *   wire in `handleStateBoundaryClick`.
+ * @param {boolean} [props.readOnly] - prevents boundary clicks from invoking
+ *   the visit-state mutation callback.
+ * @param {{ [placeId: string]: true }} [props.visitedPlaceIdsOverride] -
+ *   optional public/shared visited-state data, kept outside the viewer's store.
  */
-export function StateBoundaryOverlay({ map, regions, onStateBoundaryClick = () => {} }) {
+export function StateBoundaryOverlay({
+  map,
+  regions,
+  onStateBoundaryClick = () => {},
+  readOnly = false,
+  visitedPlaceIdsOverride,
+}) {
   // Task 29.1 (Requirements 14.1, 15.3): reads only the Selected_Place_Category's
   // slice of the per-category store, so the rendered fill colors always
   // match whichever category's `regions` MapView passed in.
   const [selectedPlaceCategory] = useSelectedPlaceCategory();
   const [visitedPlaceIdsByCategory] = useVisitedPlaceIdsByCategory();
-  const visitedStateIds = visitedPlaceIdsByCategory[selectedPlaceCategory];
+  const visitedStateIds =
+    visitedPlaceIdsOverride ?? visitedPlaceIdsByCategory[selectedPlaceCategory];
   const [, setInfoPanelStateId] = useInfoPanelPlaceId();
   const isHoverCapable = useIsHoverCapable();
 
@@ -121,6 +132,8 @@ export function StateBoundaryOverlay({ map, regions, onStateBoundaryClick = () =
   regionsRef.current = regions;
   const onStateBoundaryClickRef = React.useRef(onStateBoundaryClick);
   onStateBoundaryClickRef.current = onStateBoundaryClick;
+  const readOnlyRef = React.useRef(readOnly);
+  readOnlyRef.current = readOnly;
   const isHoverCapableRef = React.useRef(isHoverCapable);
   isHoverCapableRef.current = isHoverCapable;
   const setInfoPanelStateIdRef = React.useRef(setInfoPanelStateId);
@@ -208,9 +221,12 @@ export function StateBoundaryOverlay({ map, regions, onStateBoundaryClick = () =
         // from click rather than hover.
         setInfoPanelStateIdRef.current(hitStateId);
       }
-      // Extension point for task 14.6 (handleStateBoundaryClick wiring);
-      // a no-op by default.
-      onStateBoundaryClickRef.current(hitStateId);
+      // Read-only shared maps still allow touch users to inspect a place in
+      // the info panel, but never invoke the callback that toggles/persists
+      // visited state.
+      if (!readOnlyRef.current) {
+        onStateBoundaryClickRef.current(hitStateId);
+      }
     }
 
     const mouseMoveListener = map.addListener('mousemove', handleMouseMove);

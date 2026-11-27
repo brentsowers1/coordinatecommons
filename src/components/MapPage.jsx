@@ -36,9 +36,17 @@
 // @param {Object} props
 // @param {() => void} [props.onRequestLogin]
 // @param {() => void} [props.onRequestSignUp]
+// @param {string} [props.publicUsername] - when set, renders that user's
+//   public places without enabling map edits.
 
 import { MapView } from './MapView';
 
-export function MapPage({ onRequestLogin, onRequestSignUp } = {}) {
-  return <MapView onRequestLogin={onRequestLogin} onRequestSignUp={onRequestSignUp} />;
+export function MapPage({ onRequestLogin, onRequestSignUp, publicUsername } = {}) {
+  return (
+    <MapView
+      onRequestLogin={onRequestLogin}
+      onRequestSignUp={onRequestSignUp}
+      publicUsername={publicUsername}
+    />
+  );
 }

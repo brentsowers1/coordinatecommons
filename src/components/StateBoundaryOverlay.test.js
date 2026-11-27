@@ -150,6 +150,44 @@ describe('StateBoundaryOverlay - smoke test', () => {
     expect(onStateBoundaryClick).not.toHaveBeenCalled();
   });
 
+  it('never invokes the mutation callback when the map is read-only', () => {
+    setUpFakeGoogleMaps();
+    const map = makeFakeMap();
+    const onStateBoundaryClick = jest.fn();
+
+    render(
+      <StateBoundaryOverlay
+        map={map}
+        regions={REGIONS}
+        onStateBoundaryClick={onStateBoundaryClick}
+        readOnly
+      />
+    );
+
+    act(() => {
+      map.trigger('click', { latLng: { lat: 0, lng: 0 } });
+    });
+
+    expect(onStateBoundaryClick).not.toHaveBeenCalled();
+  });
+
+  it('colors a read-only map from its override instead of the viewer shared store', () => {
+    const polygons = setUpFakeGoogleMaps();
+    const map = makeFakeMap();
+
+    render(
+      <StateBoundaryOverlay
+        map={map}
+        regions={REGIONS}
+        readOnly
+        visitedPlaceIdsOverride={{ NV: true }}
+      />
+    );
+
+    expect(polygons[0].options.fillColor).toBe(NOT_VISITED_FILL_COLOR);
+    expect(polygons[1].options.fillColor).toBe(VISITED_FILL_COLOR);
+  });
+
   it('updates polygon fill colors when visitedStateIds changes, without recreating polygons', () => {
     const polygons = setUpFakeGoogleMaps();
     const map = makeFakeMap();

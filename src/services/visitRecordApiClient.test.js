@@ -1,5 +1,9 @@
 import fc from 'fast-check';
-import { listVisitedPlaces, saveVisitedPlace } from './visitRecordApiClient';
+import {
+  listPublicVisitedPlaces,
+  listVisitedPlaces,
+  saveVisitedPlace,
+} from './visitRecordApiClient';
 
 // Arbitrary for a non-null Session, varying only the accessToken (the field
 // that matters for the Authorization header); other fields are along for
@@ -16,7 +20,8 @@ const sessionArbitrary = fc
 const placeCategoryArbitrary = fc.constantFrom('us-state', 'canada-state', 'country');
 
 describe('visitRecordApiClient', () => {
-  it('exports listVisitedPlaces and saveVisitedPlace as functions', () => {
+  it('exports visited-place client functions', () => {
+    expect(typeof listPublicVisitedPlaces).toBe('function');
     expect(typeof listVisitedPlaces).toBe('function');
     expect(typeof saveVisitedPlace).toBe('function');
   });
@@ -28,6 +33,63 @@ describe('visitRecordApiClient', () => {
     const result = await listVisitedPlaces(null, 'us-state');
 
     expect(result).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('listPublicVisitedPlaces resolves the username, then requests public visits without Authorization', async () => {
+    const fetchSpy = jest.fn((url) => {
+      if (url.includes('/user-attribute-public?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ Username: 'owner/name with spaces', UserId: 'sub-123' }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ placesVisited: [{ Id: 'CA' }, { Id: 'NV' }] }),
+      });
+    });
+    global.fetch = fetchSpy;
+
+    await expect(
+      listPublicVisitedPlaces('owner/name with spaces', 'us-state')
+    ).resolves.toEqual(['CA', 'NV']);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    const [attributesUrl, attributesInit] = fetchSpy.mock.calls[0];
+    expect(attributesUrl).toContain('/user-attribute-public?');
+    expect(attributesUrl).toContain(
+      `username=${encodeURIComponent('owner/name with spaces')}`
+    );
+    expect(attributesInit.headers).not.toHaveProperty('Authorization');
+
+    const [visitsUrl, visitsInit] = fetchSpy.mock.calls[1];
+    expect(visitsUrl).toContain('/visit-public?');
+    expect(visitsUrl).toContain('placeType=us-state');
+    expect(visitsUrl).toContain('sub=sub-123');
+    expect(visitsInit.headers).not.toHaveProperty('Authorization');
+  });
+
+  it('listPublicVisitedPlaces rejects when the username lookup has no UserId', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ Username: 'unknown' }),
+    });
+
+    await expect(listPublicVisitedPlaces('unknown', 'country')).rejects.toEqual({
+      kind: 'FAILURE',
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('listPublicVisitedPlaces does not call fetch without an owner username', async () => {
+    const fetchSpy = jest.fn();
+    global.fetch = fetchSpy;
+
+    await expect(listPublicVisitedPlaces(null, 'country')).resolves.toEqual([]);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

@@ -1328,3 +1328,131 @@ describe('MapView - LoginPromptBanner placement (Requirement 9.2/9.3)', () => {
     });
   });
 });
+
+describe('MapView - public shared places', () => {
+  const REGIONS_FIXTURE = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: { stateId: 'CA', name: 'California' },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [-10, -10],
+              [10, -10],
+              [10, 10],
+              [-10, 10],
+              [-10, -10],
+            ],
+          ],
+        },
+      },
+      {
+        type: 'Feature',
+        properties: { stateId: 'NV', name: 'Nevada' },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [20, 20],
+              [30, 20],
+              [30, 30],
+              [20, 30],
+              [20, 20],
+            ],
+          ],
+        },
+      },
+    ],
+  };
+
+  it.each([
+    ['signed out', null],
+    [
+      'signed in',
+      {
+        username: 'viewer',
+        userId: 'viewer-sub-456',
+        accessToken: 'viewer-token',
+        expiresAt: Date.now() + 100000,
+      },
+    ],
+  ])(
+    'loads the owner list without auth for a %s viewer, renders both status lists, and does not save map clicks',
+    async (_viewerLabel, viewerSession) => {
+      setSessionTo(viewerSession);
+      const mapListeners = {};
+    const polygonConstructor = jest.fn().mockImplementation(function Polygon(options) {
+      this.options = options;
+      this.setMap = jest.fn();
+      this.setOptions = jest.fn();
+    });
+    window.google = {
+      maps: {
+        Map: jest.fn().mockImplementation(function Map() {
+          this.addListener = jest.fn((eventName, handler) => {
+            mapListeners[eventName] = handler;
+            return { remove: jest.fn() };
+          });
+        }),
+        Polygon: polygonConstructor,
+        importLibrary: jest.fn().mockResolvedValue({}),
+      },
+    };
+
+    global.fetch = jest.fn((url) => {
+      if (typeof url === 'string' && url.includes('/user-attribute-public?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ Username: 'alice', UserId: 'owner-sub-123' }),
+        });
+      }
+      if (typeof url === 'string' && url.includes('/visit-public?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ placesVisited: [{ Id: 'CA' }] }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(REGIONS_FIXTURE),
+      });
+    });
+
+    render(<MapView publicUsername="alice" />);
+    act(() => {
+      getMapScriptTag().onload();
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('visited-state-item-CA')).toBeInTheDocument()
+    );
+    expect(screen.getByTestId('not-visited-state-item-NV')).toBeInTheDocument();
+    expect(screen.queryByTestId('login-prompt-banner')).toBeNull();
+
+    const userLookupRequest = global.fetch.mock.calls.find(([url]) =>
+      typeof url === 'string' && url.includes('/user-attribute-public?')
+    );
+    expect(userLookupRequest[0]).toContain('username=alice');
+    expect(userLookupRequest[1].headers).not.toHaveProperty('Authorization');
+
+    const publicRequest = global.fetch.mock.calls.find(([url]) =>
+      typeof url === 'string' && url.includes('/visit-public?')
+    );
+    expect(publicRequest[0]).toContain('sub=owner-sub-123');
+    expect(publicRequest[1].headers).not.toHaveProperty('Authorization');
+
+    act(() => {
+      mapListeners.click({ latLng: { lat: 0, lng: 0 } });
+    });
+
+    expect(
+      global.fetch.mock.calls.filter(([, init]) => init && init.method === 'POST')
+    ).toHaveLength(0);
+  });
+});

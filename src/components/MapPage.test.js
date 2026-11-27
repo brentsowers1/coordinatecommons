@@ -29,8 +29,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 jest.mock('./MapView', () => {
   const { LoginPromptBanner } = require('./LoginPromptBanner');
   return {
-    MapView: ({ onRequestLogin, onRequestSignUp }) => (
-      <div data-testid="mock-map-view">
+    MapView: ({ onRequestLogin, onRequestSignUp, publicUsername }) => (
+      <div data-testid="mock-map-view" data-public-username={publicUsername}>
         <LoginPromptBanner
           onRequestLogin={onRequestLogin}
           onRequestSignUp={onRequestSignUp}
@@ -70,6 +70,15 @@ describe('MapPage', () => {
     render(<MapPage />);
 
     expect(screen.getByTestId('mock-map-view')).toBeInTheDocument();
+  });
+
+  it('forwards the public username that makes MapView read-only', () => {
+    render(<MapPage publicUsername="alice" />);
+
+    expect(screen.getByTestId('mock-map-view')).toHaveAttribute(
+      'data-public-username',
+      'alice'
+    );
   });
 
   it('shows the login-prompt banner (nested via MapView) for an unauthenticated session', () => {

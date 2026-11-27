@@ -24,12 +24,6 @@ Coordinate Commons is a React single-page application for tracking places a pers
    cp .env.example .env
    ```
 
-   On PowerShell:
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
    Configure these values:
 
    | Variable | Purpose |
@@ -75,12 +69,6 @@ Create `e2e/.env.e2e-credentials.local` from its example file and provide creden
 
 ```sh
 cp e2e/.env.e2e-credentials.example e2e/.env.e2e-credentials.local
-```
-
-On PowerShell:
-
-```powershell
-Copy-Item e2e/.env.e2e-credentials.example e2e/.env.e2e-credentials.local
 ```
 
 Then run:

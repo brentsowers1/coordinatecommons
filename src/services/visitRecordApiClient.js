@@ -1,17 +1,17 @@
 // Visit_Record_API client.
 //
 // Small fetch-based client for the existing Visit_Record_API (see
-// design.md's "Visit_Record_API Contract"). Every exported function:
-//   1. Returns immediately without a network call if `session` is `null`
-//      (Requirement 7.2 / Property 16).
-//   2. Attaches `Authorization: <session.accessToken>` to the
-//      request (Requirement 7.1 / Property 15).
-//   3. Classifies any 401/403 response as `{ kind: 'AUTH_ERROR' }`
-//      (Requirement 2.3/7.3 / Property 6).
-//   4. Aborts and rejects with `{ kind: 'TIMEOUT' }` if no response
-//      arrives within 10 seconds.
-//   5. Classifies any other non-2xx response, network error, or malformed
-//      JSON body as `{ kind: 'FAILURE' }`.
+// design.md's "Visit_Record_API Contract"). Authenticated list/save calls:
+//   1. Return immediately without a network call if `session` is `null`.
+//   2. Attach `Authorization: <session.accessToken>` to the request.
+// Public shared-list calls first resolve the URL username through
+// `/user-attribute-public`, then send the returned UserId as `sub` to
+// `/visit-public`; neither public request carries Authorization. All network
+// requests:
+//   1. Classify any 401/403 response as `{ kind: 'AUTH_ERROR' }`.
+//   2. Abort and reject with `{ kind: 'TIMEOUT' }` after 10 seconds.
+//   3. Classify other non-2xx responses, network errors, and malformed JSON
+//      as `{ kind: 'FAILURE' }`.
 //
 // The GET (list) request additionally requires a `placeType=<placeCategory>`
 // query parameter on the real backend; the POST (save/toggle) request does
@@ -35,32 +35,46 @@ function buildVisitUrl() {
 // request already conveys `placeType` in its JSON body, so it keeps using
 // the bare URL from `buildVisitUrl()`.
 function buildVisitListUrl(placeCategory) {
-  return `${buildVisitUrl()}?placeType=${placeCategory}`;
+  return `${buildVisitUrl()}?placeType=${encodeURIComponent(placeCategory)}`;
+}
+
+function buildPublicUserAttributesUrl(username) {
+  return `${config.visitRecordApiBaseUrl}/user-attribute-public?username=${encodeURIComponent(
+    username
+  )}`;
+}
+
+function buildPublicVisitListUrl(placeCategory, userId) {
+  return `${config.visitRecordApiBaseUrl}/visit-public?placeType=${encodeURIComponent(
+    placeCategory
+  )}&sub=${encodeURIComponent(userId)}`;
 }
 
 /**
  * Performs a fetch against the Visit_Record_API with the shared
- * timeout/auth-header/error-classification behavior.
+ * timeout/error-classification behavior. `authorizationToken` is omitted
+ * for requests to the two API Gateway public routes.
  *
- * @param {object} session - non-null Session, already checked by callers.
  * @param {object} init - fetch init options (method, body, etc.), without
  *   `headers.Authorization` or `signal` (those are added here).
  * @param {string} url - the full request URL.
+ * @param {string} [authorizationToken] - included as Authorization when set.
  * @returns {Promise<any>} the parsed JSON response body.
  * @throws {{ kind: 'AUTH_ERROR' | 'TIMEOUT' | 'FAILURE' }}
  */
-async function performRequest(session, init, url) {
+async function performRequest(init, url, authorizationToken) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const headers = { ...(init && init.headers) };
+  if (authorizationToken !== undefined) {
+    headers.Authorization = authorizationToken;
+  }
 
   let response;
   try {
     response = await fetch(url, {
       ...init,
-      headers: {
-        ...(init && init.headers),
-        Authorization: session.accessToken,
-      },
+      headers,
       signal: controller.signal,
     });
   } catch (error) {
@@ -105,7 +119,45 @@ export async function listVisitedPlaces(session, placeCategory) {
     return [];
   }
 
-  const body = await performRequest(session, { method: 'GET' }, buildVisitListUrl(placeCategory));
+  const body = await performRequest(
+    { method: 'GET' },
+    buildVisitListUrl(placeCategory),
+    session.accessToken
+  );
+  const placesVisited = (body && body.placesVisited) || [];
+  return placesVisited.map((entry) => entry.Id);
+}
+
+/**
+ * Fetches another user's publicly shared visited places. The public URL
+ * identifies the owner by username, while PlacesVisited is keyed by Cognito
+ * subject. Resolve the username through `/user-attribute-public`, then use
+ * its `UserId` in the `/visit-public` request. Both calls omit Authorization
+ * so the flow works for signed-out viewers as well as signed-in viewers.
+ *
+ * @param {string|null} username - the shared-list owner's username.
+ * @param {'us-state'|'canada-state'|'country'} placeCategory
+ * @returns {Promise<string[]>}
+ * @throws {{ kind: 'AUTH_ERROR' | 'TIMEOUT' | 'FAILURE' }}
+ */
+export async function listPublicVisitedPlaces(username, placeCategory) {
+  if (!username) {
+    return [];
+  }
+
+  const userAttributes = await performRequest(
+    { method: 'GET' },
+    buildPublicUserAttributesUrl(username)
+  );
+  const userId = userAttributes && userAttributes.UserId;
+  if (!userId) {
+    throw { kind: 'FAILURE' };
+  }
+
+  const body = await performRequest(
+    { method: 'GET' },
+    buildPublicVisitListUrl(placeCategory, userId)
+  );
   const placesVisited = (body && body.placesVisited) || [];
   return placesVisited.map((entry) => entry.Id);
 }
@@ -132,7 +184,6 @@ export async function saveVisitedPlace(session, placeCategory, placeId, visited)
   }
 
   return performRequest(
-    session,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -142,6 +193,7 @@ export async function saveVisitedPlace(session, placeCategory, placeId, visited)
         visited,
       }),
     },
-    buildVisitUrl()
+    buildVisitUrl(),
+    session.accessToken
   );
 }

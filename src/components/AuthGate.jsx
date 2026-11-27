@@ -152,6 +152,7 @@ import { TopNav } from './TopNav';
 import { MapPage } from './MapPage';
 import { MyPage } from './MyPage';
 import { PlaceEditorPage } from './PlaceEditorPage';
+import { PublicPlacesPage } from './PublicPlacesPage';
 import { LoginPage } from './LoginPage';
 import { SignUpPage } from './SignUpPage';
 
@@ -205,7 +206,7 @@ export function AuthGate() {
 
   const navigate = React.useCallback((nextRoute) => {
     const nextPath = pathForRoute(nextRoute);
-    const isUrlRoute = ['map', 'mypage', 'editor'].includes(nextRoute.page);
+    const isUrlRoute = ['map', 'mypage', 'editor', 'shared'].includes(nextRoute.page);
 
     if (isUrlRoute && typeof window !== 'undefined') {
       if (window.location.pathname !== nextPath) {
@@ -259,6 +260,14 @@ export function AuthGate() {
         placeCategory={route.placeCategory}
         onRequestLogin={() => navigate({ page: 'login' })}
         onRequestSignUp={() => navigate({ page: 'signup' })}
+      />
+    );
+  } else if (route.page === 'shared') {
+    page = (
+      <PublicPlacesPage
+        key={`${route.username}:${route.placeCategory}`}
+        username={route.username}
+        placeCategory={route.placeCategory}
       />
     );
   } else {

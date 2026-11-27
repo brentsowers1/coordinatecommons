@@ -106,8 +106,15 @@ function buildPlaceBoundariesById(regions) {
  *   currently loaded region list (defaults to `[]` before/if regions
  *   haven't loaded yet, in which case any `infoPanelPlaceId` simply
  *   resolves to the neutral placeholder via `computeInfoPanelContent`).
+ * @param {{ [placeId: string]: true }} [props.visitedPlaceIdsOverride] -
+ *   optional public/shared state that must not enter the viewer's store.
+ * @param {boolean} [props.readOnly] - suppresses the save-in-progress status.
  */
-export function PlaceInfoPanel({ regions = [] }) {
+export function PlaceInfoPanel({
+  regions = [],
+  visitedPlaceIdsOverride,
+  readOnly = false,
+}) {
   const [selectedPlaceCategory] = useSelectedPlaceCategory();
   const [infoPanelPlaceId] = useInfoPanelPlaceId();
   // Task 30.1: reads the Selected_Place_Category's own slice of each
@@ -116,8 +123,11 @@ export function PlaceInfoPanel({ regions = [] }) {
   // whichever category is currently displayed, not always 'us-state'.
   const [visitedPlaceIdsByCategory] = useVisitedPlaceIdsByCategory();
   const [pendingPlaceIds] = usePendingPlaceIds();
-  const visitedPlaceIds = visitedPlaceIdsByCategory[selectedPlaceCategory];
-  const pendingPlaceIdsForCategory = pendingPlaceIds[selectedPlaceCategory];
+  const visitedPlaceIds =
+    visitedPlaceIdsOverride ?? visitedPlaceIdsByCategory[selectedPlaceCategory];
+  const pendingPlaceIdsForCategory = readOnly
+    ? {}
+    : pendingPlaceIds[selectedPlaceCategory];
 
   const placeBoundariesById = React.useMemo(() => buildPlaceBoundariesById(regions), [regions]);
 

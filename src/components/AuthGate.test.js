@@ -65,6 +65,13 @@ jest.mock('./SignUpPage', () => ({
     </div>
   ),
 }));
+jest.mock('./PublicPlacesPage', () => ({
+  PublicPlacesPage: ({ username, placeCategory }) => (
+    <div data-testid="mock-public-places-page">
+      {username}:{placeCategory}
+    </div>
+  ),
+}));
 jest.mock('./TopNav', () => ({
   TopNav: ({ onRequestLogin, onNavigateToMapPage }) => (
     <div data-testid="mock-top-nav">
@@ -116,6 +123,7 @@ function SessionSetter() {
 }
 
 beforeEach(() => {
+  window.history.replaceState({}, '', '/');
   render(<ResetSession />);
 });
 
@@ -125,6 +133,20 @@ describe('AuthGate', () => {
 
     expect(screen.getByTestId('mock-map-page')).toBeInTheDocument();
     expect(screen.queryByTestId('mock-login-page')).not.toBeInTheDocument();
+  });
+
+  it('loads a public shared-places URL without requiring a session', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/places/alice/canada-state'
+    );
+
+    render(<AuthGate />);
+
+    expect(screen.getByTestId('mock-public-places-page')).toHaveTextContent(
+      'alice:canada-state'
+    );
   });
 
   it('renders TopNav above both MapPage and LoginPage', () => {

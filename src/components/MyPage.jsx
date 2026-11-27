@@ -5,7 +5,14 @@ import { PLACE_CATEGORY_OPTIONS } from './MyPlacesControl';
 import { computeMyPlaceCounts } from './computeMyPlaceCounts';
 import { pathForRoute } from '../routing/routes';
 
-function CategorySummary({ definition, summary, boundariesStatus, visitedStatus, onNavigateToEditor }) {
+function CategorySummary({
+  definition,
+  summary,
+  boundariesStatus,
+  visitedStatus,
+  username,
+  onNavigateToEditor,
+}) {
   const isLoading = boundariesStatus === 'loading' || visitedStatus === 'loading';
   const hasError = boundariesStatus === 'error' || visitedStatus === 'error';
 
@@ -34,6 +41,21 @@ function CategorySummary({ definition, summary, boundariesStatus, visitedStatus,
         >
           Edit
         </a>
+        {username ? (
+          <>
+            {' · '}
+            <a
+              href={pathForRoute({
+                page: 'shared',
+                username,
+                placeCategory: definition.placeCategory,
+              })}
+              data-testid={`my-page-share-${definition.placeCategory}`}
+            >
+              View/share
+            </a>
+          </>
+        ) : null}
       </td>
     </tr>
   );
@@ -110,6 +132,7 @@ export function MyPage({ onNavigateToEditor = () => {} }) {
               summary={summaries[index]}
               boundariesStatus={boundaries.status}
               visitedStatus={visited.status}
+              username={session && session.username}
               onNavigateToEditor={onNavigateToEditor}
             />
           ))}

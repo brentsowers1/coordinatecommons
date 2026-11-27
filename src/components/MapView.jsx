@@ -45,6 +45,7 @@ import {
   useInfoPanelPlaceId,
 } from '../state/sharedState';
 import { useVisitedPlacesLoader } from '../state/useVisitedPlacesLoader';
+import { usePublicVisitedPlacesLoader } from '../state/usePublicVisitedPlacesLoader';
 
 /**
  * Combines two independent `{ status: 'loading' | 'ready' | 'error' }`
@@ -79,9 +80,12 @@ function combineLoaderStatuses(mapScriptStatus, boundaryDataStatus) {
  *   `LoginPromptBanner`'s "Log in" link (Requirement 9.2).
  * @param {() => void} [props.onRequestSignUp] - forwarded to
  *   `LoginPromptBanner`'s "sign up for an account" link (Requirement 9.2).
+ * @param {string} [props.publicUsername] - when present, loads this user's
+ *   public places and disables visit-state changes.
  */
-export function MapView({ onRequestLogin, onRequestSignUp } = {}) {
+export function MapView({ onRequestLogin, onRequestSignUp, publicUsername } = {}) {
   const mapScriptLoader = useGoogleMapsLoader();
+  const isReadOnly = Boolean(publicUsername);
 
   // Task 29.1 (Requirements 14.1, 15.3): render only the Selected_Place_Category's
   // boundaries/visited-place slice. usePlaceBoundariesLoader is keyed
@@ -96,11 +100,19 @@ export function MapView({ onRequestLogin, onRequestSignUp } = {}) {
   // destructure to avoid colliding with mapScriptLoader/regionsLoader's
   // own `status` field names.
   const [session] = useSession();
+  const authenticatedVisitedPlaces = useVisitedPlacesLoader(
+    isReadOnly ? null : session,
+    selectedPlaceCategory
+  );
+  const publicVisitedPlaces = usePublicVisitedPlacesLoader(
+    isReadOnly ? publicUsername : null,
+    selectedPlaceCategory
+  );
   const {
     status: visitedStatesStatus,
     visitedPlaceIds: loadedVisitedStateIds,
     retry: retryVisitedStatesLoad,
-  } = useVisitedPlacesLoader(session, selectedPlaceCategory);
+  } = isReadOnly ? publicVisitedPlaces : authenticatedVisitedPlaces;
 
   // The SHARED visited-state store -- the one StateBoundaryOverlay and
   // handleStateBoundaryClick actually read/write (sharedState.js). This is
@@ -111,7 +123,14 @@ export function MapView({ onRequestLogin, onRequestSignUp } = {}) {
   // store the rest of the app renders from. Task 29.1: writes only the
   // currently Selected_Place_Category's slice of the per-category store,
   // leaving every other category's slice untouched (Requirement 15.3).
-  const [, setVisitedPlaceIdsByCategory] = useVisitedPlaceIdsByCategory();
+  const [visitedPlaceIdsByCategory, setVisitedPlaceIdsByCategory] =
+    useVisitedPlaceIdsByCategory();
+
+  // Public shared data is passed directly to the map/list components and is
+  // never copied into this viewer's editable shared-state store.
+  const displayedVisitedPlaceIds = isReadOnly
+    ? loadedVisitedStateIds
+    : visitedPlaceIdsByCategory[selectedPlaceCategory];
 
   // Sync the authenticated load's result into the shared store once it
   // completes. Guarded on `session` being truthy so a guest (session ===
@@ -124,14 +143,20 @@ export function MapView({ onRequestLogin, onRequestSignUp } = {}) {
   // this effect re-runs (and writes the correct category's key) whenever
   // the Selected_Place_Category changes, per task 29.1.
   React.useEffect(() => {
-    if (session && visitedStatesStatus === 'ready') {
+    if (!isReadOnly && session && visitedStatesStatus === 'ready') {
       setVisitedPlaceIdsByCategory((previous) => ({
         ...previous,
         [selectedPlaceCategory]: loadedVisitedStateIds,
       }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visitedStatesStatus, loadedVisitedStateIds, session, selectedPlaceCategory]);
+  }, [
+    visitedStatesStatus,
+    loadedVisitedStateIds,
+    session,
+    selectedPlaceCategory,
+    isReadOnly,
+  ]);
 
   // Task 29.3 (Requirement 15.4, design.md "PlaceInfoPanel"): a placeId set
   // while a different Selected_Place_Category was active has no defined
@@ -187,10 +212,12 @@ export function MapView({ onRequestLogin, onRequestSignUp } = {}) {
             </button>
           ) : null}
         </div>
-        <LoginPromptBanner
-          onRequestLogin={onRequestLogin}
-          onRequestSignUp={onRequestSignUp}
-        />
+        {!isReadOnly ? (
+          <LoginPromptBanner
+            onRequestLogin={onRequestLogin}
+            onRequestSignUp={onRequestSignUp}
+          />
+        ) : null}
       </>
     );
   }
@@ -201,10 +228,12 @@ export function MapView({ onRequestLogin, onRequestSignUp } = {}) {
         <div role="status" data-testid="map-view-loading">
           Loading map&hellip;
         </div>
-        <LoginPromptBanner
-          onRequestLogin={onRequestLogin}
-          onRequestSignUp={onRequestSignUp}
-        />
+        {!isReadOnly ? (
+          <LoginPromptBanner
+            onRequestLogin={onRequestLogin}
+            onRequestSignUp={onRequestSignUp}
+          />
+        ) : null}
       </>
     );
   }
@@ -218,26 +247,41 @@ export function MapView({ onRequestLogin, onRequestSignUp } = {}) {
           map={mapInstance}
           regions={regionsLoader.placeBoundaries}
           onStateBoundaryClick={onStateBoundaryClick}
+          readOnly={isReadOnly}
+          visitedPlaceIdsOverride={isReadOnly ? displayedVisitedPlaceIds : undefined}
         />
       ) : null}
-      <PlaceInfoPanel regions={regionsLoader.placeBoundaries} />
+      <PlaceInfoPanel
+        regions={regionsLoader.placeBoundaries}
+        readOnly={isReadOnly}
+        visitedPlaceIdsOverride={isReadOnly ? displayedVisitedPlaceIds : undefined}
+      />
       {/* Requirement 9.2: directly below the map, ABOVE the long
           Place_Visit_Status_Lists columns -- see the placement note atop
-          this module. */}
-      <LoginPromptBanner
-        onRequestLogin={onRequestLogin}
-        onRequestSignUp={onRequestSignUp}
+          this module. Public shared maps omit the editing-oriented prompt. */}
+      {!isReadOnly ? (
+        <LoginPromptBanner
+          onRequestLogin={onRequestLogin}
+          onRequestSignUp={onRequestSignUp}
+        />
+      ) : null}
+      <PlaceVisitStatusLists
+        regions={regionsLoader.placeBoundaries}
+        visitedPlaceIdsOverride={isReadOnly ? displayedVisitedPlaceIds : undefined}
       />
-      <PlaceVisitStatusLists regions={regionsLoader.placeBoundaries} />
       {/* Requirement 4.4/4.5: a failed visited-states load never blocks the
           map/overlay from rendering (they're already visible above); this
           is a small, additive inline error/retry affordance specific to
           that load, distinct from the map/regions error UI above. */}
-      {session && visitedStatesStatus === 'error' ? (
+      {(isReadOnly || session) && visitedStatesStatus === 'error' ? (
         <div role="alert" data-testid="visited-states-load-error">
-          <p>Your visited states could not be loaded.</p>
+          <p>
+            {isReadOnly
+              ? 'The shared visited places could not be loaded.'
+              : 'Your visited states could not be loaded.'}
+          </p>
           <button type="button" onClick={retryVisitedStatesLoad}>
-            Retry loading visited states
+            {isReadOnly ? 'Retry loading shared places' : 'Retry loading visited states'}
           </button>
         </div>
       ) : null}
