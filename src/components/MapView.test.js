@@ -1455,4 +1455,58 @@ describe('MapView - public shared places', () => {
       global.fetch.mock.calls.filter(([, init]) => init && init.method === 'POST')
     ).toHaveLength(0);
   });
+
+  it('removes public polygons before showing the guest map after the public view is left', async () => {
+    const polygonConstructor = jest.fn().mockImplementation(function Polygon(options) {
+      this.options = options;
+      this.setMap = jest.fn();
+      this.setOptions = jest.fn();
+    });
+    window.google = {
+      maps: {
+        Map: jest.fn().mockImplementation(function Map() {
+          this.addListener = jest.fn(() => ({ remove: jest.fn() }));
+        }),
+        Polygon: polygonConstructor,
+        importLibrary: jest.fn().mockResolvedValue({}),
+      },
+    };
+
+    global.fetch = jest.fn((url) => {
+      if (typeof url === 'string' && url.includes('/user-attribute-public?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ Username: 'alice', UserId: 'owner-sub-123' }),
+        });
+      }
+      if (typeof url === 'string' && url.includes('/visit-public?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ placesVisited: [{ Id: 'CA' }] }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(REGIONS_FIXTURE),
+      });
+    });
+
+    const { rerender } = render(<MapView publicUsername="alice" />);
+    act(() => {
+      getMapScriptTag().onload();
+    });
+
+    await screen.findByTestId('visited-state-item-CA');
+    const publicPolygons = polygonConstructor.mock.instances.slice();
+    expect(publicPolygons).toHaveLength(2);
+
+    rerender(<MapView />);
+
+    await screen.findByTestId('not-visited-state-item-CA');
+    expect(publicPolygons.every((polygon) => polygon.setMap.mock.calls.length > 0)).toBe(true);
+    expect(polygonConstructor).toHaveBeenCalledTimes(4);
+  });
 });

@@ -181,6 +181,10 @@ export function MapView({ onRequestLogin, onRequestSignUp, publicUsername } = {}
   // created `google.maps.Map` instance to add polygons/listeners to it.
   // Not consumed by anything yet in this task.
   const [mapInstance, setMapInstance] = React.useState(null);
+  // Public overlays are imperatively attached to the shared map instance.
+  // A source change must dispose those polygons before rendering the
+  // viewer's own data, rather than retaining their public fill colors.
+  const overlayDataSource = publicUsername ? `public:${publicUsername}` : 'viewer';
 
   const { isLoading, failedSources, isReady } = combineLoaderStatuses(
     mapScriptLoader.status,
@@ -243,7 +247,7 @@ export function MapView({ onRequestLogin, onRequestSignUp, publicUsername } = {}
       <GoogleMapCanvas onMapReady={setMapInstance} />
       {mapInstance ? (
         <StateBoundaryOverlay
-          key={selectedPlaceCategory}
+          key={`${selectedPlaceCategory}:${overlayDataSource}`}
           map={mapInstance}
           regions={regionsLoader.placeBoundaries}
           onStateBoundaryClick={onStateBoundaryClick}
