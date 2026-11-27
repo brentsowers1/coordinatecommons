@@ -42,16 +42,13 @@ describe('stateBoundaries.geojson.json', () => {
 
 describe('usePlaceBoundariesLoader', () => {
   const { renderHook, waitFor, act } = require('@testing-library/react');
-  // Hook state updates do not always trigger a DOM mutation for waitFor's
-  // MutationObserver. Poll promptly in high-iteration property tests rather
-  // than paying the default 50 ms interval for controlled mock loads.
-  const PROPERTY_WAIT_FOR_OPTIONS = { interval: 1 };
-
+  // Property tests control every mocked request themselves. Let React flush
+  // the request's promise chain inside act instead of polling hook state.
   async function waitForLoaderStatus(result, expectedStatus) {
-    await waitFor(
-      () => expect(result.current.status).toBe(expectedStatus),
-      PROPERTY_WAIT_FOR_OPTIONS
-    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(result.current.status).toBe(expectedStatus);
   }
 
   const {

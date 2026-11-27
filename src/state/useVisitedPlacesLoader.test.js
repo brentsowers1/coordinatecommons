@@ -7,17 +7,13 @@ import {
   clearVisitedPlacesCache,
 } from './useVisitedPlacesLoader';
 
-// Hook state updates do not always trigger a DOM mutation for waitFor's
-// MutationObserver, so the default 50 ms polling interval adds substantial
-// idle time when an async property executes dozens of controlled mock loads.
-// Keep the normal timeout, but poll promptly in those property tests.
-const PROPERTY_WAIT_FOR_OPTIONS = { interval: 1 };
-
+// Property tests control every mocked request themselves. Let React flush the
+// request's promise chain inside act instead of repeatedly polling hook state.
 async function waitForLoaderStatus(result, expectedStatus) {
-  await waitFor(
-    () => expect(result.current.status).toBe(expectedStatus),
-    PROPERTY_WAIT_FOR_OPTIONS
-  );
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(result.current.status).toBe(expectedStatus);
 }
 
 // Smoke tests for the authenticated load-on-mount effect, status/retry

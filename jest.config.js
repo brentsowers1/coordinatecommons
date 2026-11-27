@@ -1,5 +1,8 @@
 module.exports = {
   testEnvironment: 'jsdom',
+  // jsdom suites are memory- and CPU-intensive. A bounded pool completes
+  // this project faster than Jest's default near-all-core worker count.
+  maxWorkers: 4,
   setupFilesAfterEnv: ['@testing-library/jest-dom'],
   testMatch: ['**/__tests__/**/*.[jt]s?(x)', '**/?(*.)+(spec|test).[jt]s?(x)'],
   // `e2e/` is Playwright's own end-to-end suite (real headless browser
