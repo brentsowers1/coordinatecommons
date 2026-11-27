@@ -66,24 +66,33 @@ jest.mock('./SignUpPage', () => ({
   ),
 }));
 jest.mock('./PublicPlacesPage', () => ({
-  PublicPlacesPage: ({ username, placeCategory }) => (
+  PublicPlacesPage: ({ username, placeCategory, showSignUpPrompt, onRequestSignUp }) => (
     <div data-testid="mock-public-places-page">
       {username}:{placeCategory}
+      {showSignUpPrompt ? (
+        <button type="button" onClick={onRequestSignUp} data-testid="mock-public-places-signup-link">
+          Sign up
+        </button>
+      ) : null}
     </div>
   ),
 }));
 jest.mock('./TopNav', () => ({
-  TopNav: ({ onRequestLogin, onNavigateToMapPage }) => (
+  TopNav: ({ onRequestLogin, onNavigateToMapPage, hidePersonalLinks }) => (
     <div data-testid="mock-top-nav">
+      {hidePersonalLinks ? (
+        <div data-testid="mock-personal-navigation-hidden">Personal navigation hidden</div>
+      ) : (
+        <button
+          type="button"
+          onClick={onNavigateToMapPage}
+          data-testid="mock-my-places-control"
+        >
+          My Places
+        </button>
+      )}
       <button type="button" onClick={onRequestLogin} data-testid="mock-login-control">
         Log in
-      </button>
-      <button
-        type="button"
-        onClick={onNavigateToMapPage}
-        data-testid="mock-my-places-control"
-      >
-        My Places
       </button>
     </div>
   ),
@@ -147,6 +156,10 @@ describe('AuthGate', () => {
     expect(screen.getByTestId('mock-public-places-page')).toHaveTextContent(
       'alice:canada-state'
     );
+    expect(screen.getByTestId('mock-personal-navigation-hidden')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('mock-public-places-signup-link'));
+    expect(screen.getByTestId('mock-signup-page')).toBeInTheDocument();
   });
 
   it('renders TopNav above both MapPage and LoginPage', () => {

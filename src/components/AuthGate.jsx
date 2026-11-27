@@ -167,6 +167,7 @@ export function AuthGate() {
   });
   const [loginPageMessage, setLoginPageMessage] = React.useState(null);
   const previousSessionRef = React.useRef(session);
+  const isGuestViewingPublicPlaces = route.page === 'shared' && !session;
 
   React.useEffect(() => {
     function handlePopState() {
@@ -268,6 +269,8 @@ export function AuthGate() {
         key={`${route.username}:${route.placeCategory}`}
         username={route.username}
         placeCategory={route.placeCategory}
+        showSignUpPrompt={isGuestViewingPublicPlaces}
+        onRequestSignUp={() => navigate({ page: 'signup' })}
       />
     );
   } else {
@@ -287,6 +290,7 @@ export function AuthGate() {
           onNavigateToMyPage={() => navigate({ page: 'mypage' })}
           onNavigateToMapPage={() => navigate({ page: 'map' })}
           onRequestLogin={() => navigate({ page: 'login' })}
+          hidePersonalLinks={isGuestViewingPublicPlaces}
         />
       </header>
       <main className="container">{page}</main>

@@ -233,4 +233,20 @@ describe('TopNav', () => {
     fireEvent.click(screen.getByTestId('nav-home-link'));
     expect(screen.queryByTestId('my-places-dropdown')).not.toBeInTheDocument();
   });
+
+  it('hides My Page and My Places while a guest views public places', () => {
+    setUpSharedState({ session: null });
+    render(
+      <TopNav
+        onNavigateHome={jest.fn()}
+        onRequestLogin={jest.fn()}
+        hidePersonalLinks
+      />
+    );
+
+    expect(screen.queryByTestId('nav-my-page-link')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('my-places-control')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-home-link')).toBeInTheDocument();
+    expect(screen.getByTestId('nav-login-link')).toBeInTheDocument();
+  });
 });

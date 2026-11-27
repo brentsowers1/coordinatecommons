@@ -1,59 +1,9 @@
 // TopNav (design.md Component Tree: "AuthGate --> TopNav"; new top-level
 // navigation, always visible on every page).
 //
-// Renders four controls:
-//   - "Coordinate Commons" (home): always rendered, regardless of session
-//     state. Calls `onNavigateHome` when clicked -- `AuthGate` is the sole
-//     owner of the `currentPage` navigation-state enum, so this
-//     control never touches that state directly; it just asks the parent
-//     to navigate home (`() => setCurrentPage('map')`, per AuthGate.jsx).
-//   - "My Page": a URL-backed summary page at `/mypage`, positioned
-//     immediately to the left of `MyPlacesControl`.
-//   - `MyPlacesControl` (task 24.4, Requirement 13.1): positioned after
-//     "My Page" and before the login/logout control in DOM order, and
-//     grouped with both in the same trailing `<ul>` so the controls stay
-//     visually together on the right side of the nav (see the Pico.css
-//     markup note below). `TopNav` accepts an `onNavigateToMapPage` prop
-//     and passes it straight through to the control.
-//   - "Log in": rendered only when there is no session. Calls
-//     `onRequestLogin` when clicked. This replaces MapPage's former inline
-//     login control.
-//   - "Log out": rendered only when there IS a session. Unlike the other
-//     controls, logout doesn't need a callback from the parent --
-//     `TopNav` reads `useSession`/`useVisitedPlaceIdsByCategory`/
-//     `useSignOutReason` itself (matching LoginPromptBanner.jsx's own
-//     pattern of reading shared state directly), calls `handleLogout()`
-//     from `sessionHandlers.js`, clears every category in the visited-place
-//     and pending-place stores, invalidates authenticated loader data, and
-//     applies the sign-out reason.
-//
-// Controls use anchors rather than buttons. Click handlers prevent the
-// browser's default navigation and delegate to AuthGate's route callbacks;
-// the My Page and edit links still expose their canonical URL destinations
-// through `href` for bookmarking and direct navigation.
-//
-// Pico.css markup: Pico's documented nav pattern (picocss.com/docs/nav)
-// styles a `<nav>` containing one or more `<ul>`/`<li>` groups -- Pico's
-// own nav CSS lays out a `<nav>`'s direct `<ul>` children with
-// `justify-content: space-between`, spreading them apart left-to-right,
-// which used to give this component its "home on the left, login/logout
-// on the right" layout for free when there were only two groups. Now that
-// `MyPlacesControl` (task 24.4) sits between them in DOM order (still
-// satisfying Requirement 13.1's "positioned between" ordering), grouping
-// `MyPlacesControl` and the login/logout control visually together on the
-// right -- rather than letting Pico's `space-between` spread all three
-// groups evenly, which would leave a gap between `MyPlacesControl` and the
-// login/logout control -- requires `MyPlacesControl` and the login/logout
-// `<li>` to live inside the SAME trailing `<ul>` group, so Pico's
-// `space-between` only ever sees two direct `<ul>` children: a leading one
-// (home) and a trailing one (`MyPlacesControl` + login/logout together,
-// laid out left-to-right within that single `<ul>` by normal inline-list
-// flow). DOM order across the whole `<nav>` is unchanged (home,
-// `MyPlacesControl`, login/logout), so Requirement 13.1's ordering
-// guarantee and the existing `compareDocumentPosition`-based tests still
-// hold -- only which `<ul>` each control's `<li>` lives in changed. The
-// `<a>` elements themselves, their `data-testid`s, `onClick` handlers, and
-// the `href="#"` + `preventDefault()` pattern are unchanged.
+// Renders the home and login/logout controls on every page. "My Page" and
+// `MyPlacesControl` are hidden only for a signed-out visitor viewing a
+// public user's places, where they do not lead to that visitor's own data.
 
 import {
   useSession,
@@ -74,7 +24,9 @@ import { MyPlacesControl } from './MyPlacesControl';
  *   "My Page" control is clicked.
  * @param {() => void} [props.onNavigateToMapPage] - passed straight
  *   through to `MyPlacesControl`'s identically-named prop; called after
- *   selecting any My_Places_Control option (Requirement 13.5).
+ *   selecting any My_Places_Control option.
+ * @param {boolean} [props.hidePersonalLinks] - omits "My Page" and "My
+ *   Places" for a signed-out visitor viewing public places.
  * @param {() => void} props.onRequestLogin - called when the "Log in"
  *   control is clicked (only rendered when there is no session).
  */
@@ -83,6 +35,7 @@ export function TopNav({
   onNavigateToMyPage,
   onNavigateToMapPage,
   onRequestLogin,
+  hidePersonalLinks = false,
 }) {
   const [session, setSession] = useSession();
   const [, setVisitedPlaceIdsByCategory] = useVisitedPlaceIdsByCategory();
@@ -158,14 +111,18 @@ export function TopNav({
         </li>
       </ul>
       <ul>
-        <li>
-          <a href="/mypage" onClick={handleMyPageClick} data-testid="nav-my-page-link">
-            My Page
-          </a>
-        </li>
-        <li>
-          <MyPlacesControl onNavigateToMapPage={onNavigateToMapPage} />
-        </li>
+        {!hidePersonalLinks ? (
+          <li>
+            <a href="/mypage" onClick={handleMyPageClick} data-testid="nav-my-page-link">
+              My Page
+            </a>
+          </li>
+        ) : null}
+        {!hidePersonalLinks ? (
+          <li>
+            <MyPlacesControl onNavigateToMapPage={onNavigateToMapPage} />
+          </li>
+        ) : null}
         <li>
           {session ? (
             <a href="#" onClick={handleLogoutClick} data-testid="nav-logout-link">
