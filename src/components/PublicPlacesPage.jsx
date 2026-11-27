@@ -15,7 +15,9 @@ const PLACE_CATEGORY_LABELS = {
  * @param {string} props.username - the public list owner's username.
  * @param {'us-state'|'canada-state'|'country'} props.placeCategory
  * @param {boolean} [props.showSignUpPrompt] - displays the guest-only
- *   account sign-up invitation.
+ *   account prompt with login and sign-up links.
+ * @param {() => void} [props.onRequestLogin] - called when the login link
+ *   is selected.
  * @param {() => void} [props.onRequestSignUp] - called when the sign-up
  *   invitation is selected.
  */
@@ -23,6 +25,7 @@ export function PublicPlacesPage({
   username,
   placeCategory,
   showSignUpPrompt = false,
+  onRequestLogin = () => {},
   onRequestSignUp = () => {},
 }) {
   const [, setSelectedPlaceCategory] = useSelectedPlaceCategory();
@@ -31,6 +34,11 @@ export function PublicPlacesPage({
   React.useLayoutEffect(() => {
     setSelectedPlaceCategory(placeCategory);
   }, [placeCategory, setSelectedPlaceCategory]);
+
+  function handleLoginClick(event) {
+    event.preventDefault();
+    onRequestLogin();
+  }
 
   function handleSignUpClick(event) {
     event.preventDefault();
@@ -42,9 +50,14 @@ export function PublicPlacesPage({
       <h1>{username}&apos;s visited {placeCategoryLabel}</h1>
       {showSignUpPrompt ? (
         <p>
-          <a href="/signup" onClick={handleSignUpClick} data-testid="public-places-signup-link">
-            Sign up for your own account to track places you&apos;ve visited!
+          <a href="/login" onClick={handleLoginClick} data-testid="public-places-login-link">
+            Log in
           </a>
+          , or{' '}
+          <a href="/signup" onClick={handleSignUpClick} data-testid="public-places-signup-link">
+            sign up for your own account
+          </a>
+          , to track places you&apos;ve visited!
         </p>
       ) : null}
       <MapPage publicUsername={username} />

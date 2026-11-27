@@ -29,30 +29,36 @@ describe('PublicPlacesPage', () => {
     expect(screen.getByTestId('mock-public-map-page')).toHaveTextContent('alice');
   });
 
-  it('shows a guest sign-up invitation that navigates to the sign-up page', () => {
+  it('shows guest login and sign-up links that navigate to their respective pages', () => {
+    const onRequestLogin = jest.fn();
     const onRequestSignUp = jest.fn();
     render(
       <PublicPlacesPage
         username="alice"
         placeCategory="us-state"
         showSignUpPrompt
+        onRequestLogin={onRequestLogin}
         onRequestSignUp={onRequestSignUp}
       />
     );
 
+    const loginLink = screen.getByTestId('public-places-login-link');
     const signUpLink = screen.getByTestId('public-places-signup-link');
+    expect(loginLink).toHaveAttribute('href', '/login');
+    expect(loginLink).toHaveTextContent('Log in');
     expect(signUpLink).toHaveAttribute('href', '/signup');
-    expect(signUpLink).toHaveTextContent(
-      "Sign up for your own account to track places you've visited!"
-    );
+    expect(signUpLink).toHaveTextContent('sign up for your own account');
 
+    fireEvent.click(loginLink);
     fireEvent.click(signUpLink);
+    expect(onRequestLogin).toHaveBeenCalledTimes(1);
     expect(onRequestSignUp).toHaveBeenCalledTimes(1);
   });
 
   it('does not show the guest sign-up invitation for signed-in viewers', () => {
     render(<PublicPlacesPage username="alice" placeCategory="country" />);
 
+    expect(screen.queryByTestId('public-places-login-link')).not.toBeInTheDocument();
     expect(screen.queryByTestId('public-places-signup-link')).not.toBeInTheDocument();
   });
 });

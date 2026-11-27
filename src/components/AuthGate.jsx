@@ -259,6 +259,7 @@ export function AuthGate() {
         username={route.username}
         placeCategory={route.placeCategory}
         showSignUpPrompt={isGuestViewingPublicPlaces}
+        onRequestLogin={() => navigate({ page: 'login' })}
         onRequestSignUp={() => navigate({ page: 'signup' })}
       />
     );

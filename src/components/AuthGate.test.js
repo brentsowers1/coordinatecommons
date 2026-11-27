@@ -66,13 +66,24 @@ jest.mock('./SignUpPage', () => ({
   ),
 }));
 jest.mock('./PublicPlacesPage', () => ({
-  PublicPlacesPage: ({ username, placeCategory, showSignUpPrompt, onRequestSignUp }) => (
+  PublicPlacesPage: ({
+    username,
+    placeCategory,
+    showSignUpPrompt,
+    onRequestLogin,
+    onRequestSignUp,
+  }) => (
     <div data-testid="mock-public-places-page">
       {username}:{placeCategory}
       {showSignUpPrompt ? (
-        <button type="button" onClick={onRequestSignUp} data-testid="mock-public-places-signup-link">
-          Sign up
-        </button>
+        <>
+          <button type="button" onClick={onRequestLogin} data-testid="mock-public-places-login-link">
+            Log in
+          </button>
+          <button type="button" onClick={onRequestSignUp} data-testid="mock-public-places-signup-link">
+            Sign up
+          </button>
+        </>
       ) : null}
     </div>
   ),
@@ -187,6 +198,17 @@ describe('AuthGate', () => {
 
     fireEvent.click(screen.getByTestId('mock-public-places-signup-link'));
     expect(screen.getByTestId('mock-signup-page')).toBeInTheDocument();
+  });
+
+  it('opens LoginPage from a guest public places page', () => {
+    window.history.replaceState({}, '', '/places/alice/country');
+
+    render(<AuthGate />);
+
+    fireEvent.click(screen.getByTestId('mock-public-places-login-link'));
+
+    expect(screen.getByTestId('mock-login-page')).toBeInTheDocument();
+    expect(screen.queryByTestId('mock-public-places-page')).not.toBeInTheDocument();
   });
 
   it('hides the top header while signed out, then renders it after login', () => {
