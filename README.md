@@ -2,6 +2,10 @@
 
 Coordinate Commons is a React single-page application for tracking places a person has visited. It displays interactive Google Maps boundaries for US states, Canadian provinces, and countries. Visitors can explore and mark places locally; signed-in users can save their visited-place records through the Coordinate Commons API and view totals on their My Page.
 
+This is served up at https://coordinatecommons.com/app. 
+
+This is the second version of the app - vibe coded with a combination of Claude Code and Kiro on and off throughout 2025 and 2026. THis mostly used Claude Sonnet 5.0 in the early stages, then GPT Luna and Terra 5.6 later. The code for the original version that I built manually in 2020 and 2021 is at https://github.com/brentsowers1/coordinatecommons-frontend. The lambdas that this calls are up at https://github.com/brentsowers1/coordinatecommons-backend.
+
 ## Prerequisites
 
 - Node.js **20.19.0 or later**, or **22.12.0 or later**
