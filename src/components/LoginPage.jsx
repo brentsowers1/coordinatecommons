@@ -63,6 +63,7 @@ import { LoginForm } from './LoginForm';
 import { login } from '../services/authenticationService';
 import { handleLoginSuccess } from '../services/sessionHandlers';
 import { useSession, useVisitedPlaceIdsByCategory } from '../state/sharedState';
+import { clearVisitedPlacesCache } from '../state/useVisitedPlacesLoader';
 
 const INVALID_CREDENTIALS_MESSAGE = 'The username or password is invalid.';
 const TIMEOUT_MESSAGE = 'The login attempt could not be completed. Please try again.';
@@ -97,8 +98,12 @@ export function LoginPage({ onRequestSignUp, successMessage = null } = {}) {
       // object for useVisitedPlaceIdsByCategory (all three categories
       // reset to `{}`), so it fully replaces the store rather than merging
       // into a single slice.
-      setSession(session);
+      // Discard guest-local marks and any cached result before making this
+      // session visible to MapView. Otherwise a guest mark cached by a prior
+      // click could be reused instead of loading this user's records.
+      clearVisitedPlacesCache();
       setVisitedPlaceIdsByCategory(visitedPlaceIdsByCategory);
+      setSession(session);
     } catch (error) {
       const kind = error && error.kind;
       if (kind === 'INVALID_CREDENTIALS') {

@@ -134,6 +134,7 @@ describe('useStateBoundaryClickHandler', () => {
     );
 
     expect(apiClient.saveVisitedState).not.toHaveBeenCalled();
+    expect(updateVisitedPlacesCache).not.toHaveBeenCalled();
     expect(screen.getByTestId('visited').textContent).toBe(JSON.stringify({ CA: true }));
   });
 

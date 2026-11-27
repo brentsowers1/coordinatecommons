@@ -35,6 +35,7 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 
 import { AuthGate } from './AuthGate';
 import { GOOGLE_MAPS_SCRIPT_ID } from './useGoogleMapsLoader';
+import { updateVisitedPlacesCache } from '../state/useVisitedPlacesLoader';
 import {
   useSession,
   useVisitedPlaceIdsByCategory,
@@ -108,6 +109,24 @@ function resetSharedState() {
   }
   const { unmount } = render(<Reset />);
   unmount();
+}
+
+function seedGuestVisitedStates(visitedStateIds) {
+  function Seed() {
+    const [, setVisitedPlaceIdsByCategory] = useVisitedPlaceIdsByCategory();
+    React.useEffect(() => {
+      setVisitedPlaceIdsByCategory((previous) => ({
+        ...previous,
+        'us-state': visitedStateIds,
+      }));
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    return null;
+  }
+
+  const { unmount } = render(<Seed />);
+  unmount();
+  updateVisitedPlacesCache('us-state', visitedStateIds);
 }
 
 // Probe reading the SHARED useVisitedPlaceIdsByCategory store (the
@@ -212,6 +231,14 @@ describe('Login followed by the Requirement 4 load (integration)', () => {
     // Let the (guest-phase) region fetch resolve so MapView finishes its
     // initial guest render.
     await waitFor(() => expect(screen.getByTestId('map-view')).toBeInTheDocument());
+
+    // Simulate a guest map click: it has added a local mark to shared state
+    // and to the pre-existing loader cache. Login must discard both before
+    // requesting the authenticated user's records.
+    seedGuestVisitedStates({ NV: true });
+    expect(screen.getByTestId('visited-state-ids-probe').textContent).toBe(
+      JSON.stringify({ NV: true })
+    );
 
     // Trigger the login prompt link.
     fireEvent.click(screen.getByTestId('login-prompt-login-link'));
