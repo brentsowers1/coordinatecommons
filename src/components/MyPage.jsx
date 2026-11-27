@@ -1,3 +1,4 @@
+import React from 'react';
 import { useSession, useVisitedPlaceIdsByCategory } from '../state/sharedState';
 import { useVisitedPlacesLoader } from '../state/useVisitedPlacesLoader';
 import { usePlaceBoundariesLoader } from '../data/placeBoundaries';
@@ -13,6 +14,7 @@ function CategorySummary({
   username,
   onNavigateToEditor,
 }) {
+  const [copied, setCopied] = React.useState(false);
   const isLoading = boundariesStatus === 'loading' || visitedStatus === 'loading';
   const hasError = boundariesStatus === 'error' || visitedStatus === 'error';
 
@@ -24,6 +26,26 @@ function CategorySummary({
   function handleEditClick(event) {
     event.preventDefault();
     onNavigateToEditor(definition.placeCategory);
+  }
+
+  const publicPlacePath = username
+    ? pathForRoute({
+        page: 'shared',
+        username,
+        placeCategory: definition.placeCategory,
+      })
+    : null;
+
+  async function handleShareLinkClick(event) {
+    event.preventDefault();
+
+    try {
+      const shareUrl = new URL(publicPlacePath, window.location.origin).href;
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   }
 
   return (
@@ -41,18 +63,33 @@ function CategorySummary({
         >
           Edit
         </a>
-        {username ? (
+        {publicPlacePath ? (
           <>
             {' · '}
             <a
-              href={pathForRoute({
-                page: 'shared',
-                username,
-                placeCategory: definition.placeCategory,
-              })}
+              href={publicPlacePath}
+              data-testid={`my-page-view-${definition.placeCategory}`}
+            >
+              View
+            </a>
+            {' · '}
+            <a
+              href={publicPlacePath}
+              onClick={handleShareLinkClick}
               data-testid={`my-page-share-${definition.placeCategory}`}
             >
-              View/share
+              {copied ? (
+                <span
+                  data-testid={`my-page-share-copied-${definition.placeCategory}`}
+                  role="status"
+                  style={{ color: 'green' }}
+                >
+                  <span aria-hidden="true">✓ </span>
+                  Copied to clipboard
+                </span>
+              ) : (
+                'Share Link'
+              )}
             </a>
           </>
         ) : null}

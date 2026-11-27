@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 jest.mock('../state/sharedState', () => ({
   useSession: () => [
@@ -30,18 +30,47 @@ jest.mock('../state/useVisitedPlacesLoader', () => ({
 
 import { MyPage } from './MyPage';
 
-describe('MyPage public share links', () => {
+describe('MyPage public place links', () => {
   it.each(['us-state', 'canada-state', 'country'])(
-    'shows the signed-in user a public link for the %s row',
+    'shows separate View and Share Link controls for the %s row',
     (placeCategory) => {
       render(<MyPage />);
 
-      const link = screen.getByTestId(`my-page-share-${placeCategory}`);
-      expect(link).toHaveTextContent('View/share');
-      expect(link).toHaveAttribute(
-        'href',
-        `/places/alice/${placeCategory}`
+      const expectedPath = `/places/alice/${placeCategory}`;
+      const viewLink = screen.getByTestId(`my-page-view-${placeCategory}`);
+      const shareLink = screen.getByTestId(`my-page-share-${placeCategory}`);
+
+      expect(viewLink).toHaveTextContent('View');
+      expect(viewLink).toHaveAttribute('href', expectedPath);
+      expect(shareLink).toHaveTextContent('Share Link');
+      expect(shareLink).toHaveAttribute('href', expectedPath);
+    }
+  );
+
+  it.each(['us-state', 'canada-state', 'country'])(
+    'copies the public %s URL and confirms the copy',
+    async (placeCategory) => {
+      const writeText = jest.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText },
+      });
+      render(<MyPage />);
+
+      const shareLink = screen.getByTestId(`my-page-share-${placeCategory}`);
+      expect(fireEvent.click(shareLink)).toBe(false);
+
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith(
+          `${window.location.origin}/places/alice/${placeCategory}`
+        )
       );
+
+      const confirmation = await screen.findByTestId(
+        `my-page-share-copied-${placeCategory}`
+      );
+      expect(confirmation).toHaveTextContent('✓ Copied to clipboard');
+      expect(confirmation).toHaveStyle('color: rgb(0, 128, 0)');
     }
   );
 });
