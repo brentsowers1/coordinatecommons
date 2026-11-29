@@ -114,31 +114,41 @@ export function MyPage({ onNavigateToEditor = () => {} }) {
   const countryBoundaries = usePlaceBoundariesLoader('country');
 
   const usVisited = useVisitedPlacesLoader(session, 'us-state');
+  const countyVisited = useVisitedPlacesLoader(session, 'us-county');
   const canadaVisited = useVisitedPlacesLoader(session, 'canada-state');
   const countryVisited = useVisitedPlacesLoader(session, 'country');
 
   const loaderData = [
     {
-      definition: PLACE_CATEGORY_OPTIONS[0],
+      definition: PLACE_CATEGORY_OPTIONS.find(({ placeCategory }) => placeCategory === 'us-state'),
       boundaries: usBoundaries,
       visited: usVisited,
     },
     {
-      definition: PLACE_CATEGORY_OPTIONS[1],
+      definition: PLACE_CATEGORY_OPTIONS.find(({ placeCategory }) => placeCategory === 'us-county'),
+      // County geometry is intentionally viewport-scoped and must never be
+      // fetched just to calculate this national total.
+      boundaries: { status: 'ready', placeBoundaries: [] },
+      visited: countyVisited,
+      totalCount: 3144,
+    },
+    {
+      definition: PLACE_CATEGORY_OPTIONS.find(({ placeCategory }) => placeCategory === 'canada-state'),
       boundaries: canadaBoundaries,
       visited: canadaVisited,
     },
     {
-      definition: PLACE_CATEGORY_OPTIONS[2],
+      definition: PLACE_CATEGORY_OPTIONS.find(({ placeCategory }) => placeCategory === 'country'),
       boundaries: countryBoundaries,
       visited: countryVisited,
     },
   ];
 
   const summaries = computeMyPlaceCounts(
-    loaderData.map(({ definition, boundaries, visited }) => ({
+    loaderData.map(({ definition, boundaries, visited, totalCount }) => ({
       placeCategory: definition.placeCategory,
       regions: boundaries.placeBoundaries,
+      totalCount,
       // The loader deliberately preserves its private empty guest state, so
       // guests must use the shared store where local marks are recorded.
       visitedPlaceIds:

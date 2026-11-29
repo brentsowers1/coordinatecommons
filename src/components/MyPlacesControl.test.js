@@ -125,7 +125,7 @@ describe('MyPlacesControl', () => {
 
 // Feature: state-visit-tracker, Requirements: 13.2
 describe('MyPlacesControl dropdown option count and literal labels (Requirement 13.2)', () => {
-  it('offers exactly three options, with the exact literal labels "US States", "Canadian Provinces", and "Countries"', () => {
+  it('offers four options, including US Counties', () => {
     setUpSharedState();
     render(<MyPlacesControl />);
 
@@ -135,10 +135,10 @@ describe('MyPlacesControl dropdown option count and literal labels (Requirement 
     // so a typo/regression in the constant itself would be caught, unlike
     // the task-24.1 smoke test which only checks internal self-consistency.
     const options = screen.getAllByRole('menuitemradio');
-    expect(options).toHaveLength(3);
+    expect(options).toHaveLength(4);
 
     const labels = options.map((option) => option.textContent.replace(/^✓\s*/, ''));
-    expect(labels).toEqual(['US States', 'Canadian Provinces', 'Countries']);
+    expect(labels).toEqual(['US States', 'US Counties', 'Canadian Provinces', 'Countries']);
   });
 });
 
@@ -212,7 +212,7 @@ describe('MyPlacesControl renders identically for authenticated and unauthentica
     fireEvent.click(screen.getByTestId('my-places-control'));
 
     const options = screen.getAllByRole('menuitemradio');
-    expect(options).toHaveLength(3);
+    expect(options).toHaveLength(4);
     expect(screen.getByTestId('my-places-option-canada-state')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('my-places-option-us-state')).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByTestId('my-places-option-country')).toHaveAttribute('aria-checked', 'false');

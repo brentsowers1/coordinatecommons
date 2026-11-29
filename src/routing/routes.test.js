@@ -1,7 +1,7 @@
 import { parsePath, pathForRoute } from './routes';
 
 describe('shared places routes', () => {
-  it.each(['us-state', 'canada-state', 'country'])(
+  it.each(['us-state', 'us-county', 'canada-state', 'country'])(
     'round-trips a public username and %s category',
     (placeCategory) => {
       const route = {

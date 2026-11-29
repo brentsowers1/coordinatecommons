@@ -9,9 +9,14 @@ import { partitionPlaceBoundariesByVisited } from './partitionPlaceBoundariesByV
  * @returns {Array<{ placeCategory: string, visitedCount: number, totalCount: number }>}
  */
 export function computeMyPlaceCounts(categoryData) {
-  return categoryData.map(({ placeCategory, regions = [], visitedPlaceIds = {} }) => ({
-    placeCategory,
-    visitedCount: partitionPlaceBoundariesByVisited(regions, visitedPlaceIds).visited.length,
-    totalCount: regions.length,
-  }));
+  return categoryData.map(
+    ({ placeCategory, regions = [], visitedPlaceIds = {}, totalCount: knownTotalCount }) => ({
+      placeCategory,
+      visitedCount:
+        knownTotalCount === undefined
+          ? partitionPlaceBoundariesByVisited(regions, visitedPlaceIds).visited.length
+          : Object.keys(visitedPlaceIds).length,
+      totalCount: knownTotalCount === undefined ? regions.length : knownTotalCount,
+    })
+  );
 }

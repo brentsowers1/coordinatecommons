@@ -1,4 +1,4 @@
-export const PLACE_CATEGORIES = ['us-state', 'canada-state', 'country'];
+export const PLACE_CATEGORIES = ['us-state', 'us-county', 'canada-state', 'country'];
 
 const PLACE_CATEGORY_PATHS = new Map(
   PLACE_CATEGORIES.map((placeCategory) => [placeCategory, `/places/my/${placeCategory}`])

@@ -170,16 +170,22 @@ const boundaryCacheByCategory = new Map();
  * @param {'us-state' | 'canada-state' | 'country'} placeCategory
  * @returns {{status: 'loading' | 'ready' | 'error', placeBoundaries: import('./placeBoundaries').PlaceBoundary[], retry: () => void}}
  */
-export function usePlaceBoundariesLoader(placeCategory) {
-  const cached = boundaryCacheByCategory.get(placeCategory);
+export function usePlaceBoundariesLoader(placeCategory, enabled = true) {
+  const cached = enabled ? boundaryCacheByCategory.get(placeCategory) : null;
 
-  const [status, setStatus] = React.useState(cached ? 'ready' : 'loading');
+  const [status, setStatus] = React.useState(enabled && !cached ? 'loading' : 'ready');
   const [placeBoundaries, setPlaceBoundaries] = React.useState(
     cached ? cached.placeBoundaries : []
   );
   const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
+    if (!enabled) {
+      setPlaceBoundaries([]);
+      setStatus('ready');
+      return undefined;
+    }
+
     // Reuse the cached result for this category rather than re-fetching.
     const alreadyCached = boundaryCacheByCategory.get(placeCategory);
     if (alreadyCached) {
@@ -220,7 +226,7 @@ export function usePlaceBoundariesLoader(placeCategory) {
       cancelled = true;
     };
      
-  }, [placeCategory, attempt]);
+  }, [placeCategory, enabled, attempt]);
 
   const retry = React.useCallback(() => {
     // Discard any cached result for this category too, so retry() always

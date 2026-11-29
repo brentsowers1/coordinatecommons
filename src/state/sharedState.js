@@ -19,6 +19,7 @@ export const useSelectedPlaceCategory = makeSharedStateHook(React, 'us-state');
 // { [placeCategory]: { [placeId]: true } }
 export const useVisitedPlaceIdsByCategory = makeSharedStateHook(React, {
   'us-state': {},
+  'us-county': {},
   'canada-state': {},
   country: {},
 });
@@ -34,6 +35,7 @@ export const useInfoPanelPlaceId = makeSharedStateHook(React, null);
 // `usePendingStateIds`'s `{ [stateId]: true }` shape.
 export const usePendingPlaceIds = makeSharedStateHook(React, {
   'us-state': {},
+  'us-county': {},
   'canada-state': {},
   country: {},
 });

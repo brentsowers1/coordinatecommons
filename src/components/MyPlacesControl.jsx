@@ -74,6 +74,7 @@ import { useSelectedPlaceCategory } from '../state/sharedState';
 // to a PlaceCategory (Requirement 13.2).
 export const PLACE_CATEGORY_OPTIONS = [
   { placeCategory: 'us-state', label: 'US States' },
+  { placeCategory: 'us-county', label: 'US Counties' },
   { placeCategory: 'canada-state', label: 'Canadian Provinces' },
   { placeCategory: 'country', label: 'Countries' },
 ];

@@ -46,16 +46,17 @@ describe('sharedState hooks', () => {
   test('useVisitedPlaceIdsByCategory can be read and set', () => {
     const Harness = makeHarness(useVisitedPlaceIdsByCategory, {
       'us-state': { CA: true },
+      'us-county': {},
       'canada-state': {},
       country: {},
     });
     render(<Harness />);
     expect(screen.getByTestId('value').textContent).toBe(
-      JSON.stringify({ 'us-state': {}, 'canada-state': {}, country: {} })
+      JSON.stringify({ 'us-state': {}, 'us-county': {}, 'canada-state': {}, country: {} })
     );
     fireEvent.click(screen.getByText('set'));
     expect(screen.getByTestId('value').textContent).toBe(
-      JSON.stringify({ 'us-state': { CA: true }, 'canada-state': {}, country: {} })
+      JSON.stringify({ 'us-state': { CA: true }, 'us-county': {}, 'canada-state': {}, country: {} })
     );
   });
 
@@ -70,16 +71,17 @@ describe('sharedState hooks', () => {
   test('usePendingPlaceIds can be read and set', () => {
     const Harness = makeHarness(usePendingPlaceIds, {
       'us-state': { CA: true },
+      'us-county': {},
       'canada-state': {},
       country: {},
     });
     render(<Harness />);
     expect(screen.getByTestId('value').textContent).toBe(
-      JSON.stringify({ 'us-state': {}, 'canada-state': {}, country: {} })
+      JSON.stringify({ 'us-state': {}, 'us-county': {}, 'canada-state': {}, country: {} })
     );
     fireEvent.click(screen.getByText('set'));
     expect(screen.getByTestId('value').textContent).toBe(
-      JSON.stringify({ 'us-state': { CA: true }, 'canada-state': {}, country: {} })
+      JSON.stringify({ 'us-state': { CA: true }, 'us-county': {}, 'canada-state': {}, country: {} })
     );
   });
 

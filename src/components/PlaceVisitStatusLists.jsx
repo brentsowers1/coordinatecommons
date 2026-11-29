@@ -55,11 +55,12 @@ import { partitionPlaceBoundariesByVisited } from './partitionPlaceBoundariesByV
  * @param {string} props.listTestId
  * @param {(stateId: string) => string} props.itemTestId
  */
-function VisitedStatesColumn({ heading, regionsList, listTestId, itemTestId }) {
+function VisitedStatesColumn({ heading, regionsList, listTestId, itemTestId, maximumRows }) {
+  const displayedRegions = maximumRows == null ? regionsList : regionsList.slice(0, maximumRows);
   return (
     <div>
       <h3>{heading}</h3>
-      {regionsList.length === 0 ? (
+      {displayedRegions.length === 0 ? (
         <p>None yet</p>
       ) : (
         // Spacing fix: measured via getComputedStyle() against the real
@@ -78,7 +79,7 @@ function VisitedStatesColumn({ heading, regionsList, listTestId, itemTestId }) {
         // (the actual text glyph spacing, unrelated to this variable)
         // untouched.
         <ul data-testid={listTestId} style={{ '--pico-typography-spacing-vertical': '0.25rem' }}>
-          {regionsList.map((region) => (
+          {displayedRegions.map((region) => (
             <li key={region.placeId} data-testid={itemTestId(region.placeId)}>
               {region.name}
             </li>
@@ -105,7 +106,7 @@ function VisitedStatesColumn({ heading, regionsList, listTestId, itemTestId }) {
  * @param {{ [placeId: string]: true }} [props.visitedPlaceIdsOverride] -
  *   optional public/shared state that must not enter the viewer's store.
  */
-export function PlaceVisitStatusLists({ regions = [], visitedPlaceIdsOverride }) {
+export function PlaceVisitStatusLists({ regions = [], visitedPlaceIdsOverride, isCounty = false }) {
   const [selectedPlaceCategory] = useSelectedPlaceCategory();
   const [visitedPlaceIdsByCategory] = useVisitedPlaceIdsByCategory();
   const visitedPlaceIds =
@@ -117,19 +118,29 @@ export function PlaceVisitStatusLists({ regions = [], visitedPlaceIdsOverride })
   );
 
   return (
-    <div data-testid="visited-states-lists" className="grid">
-      <VisitedStatesColumn
-        heading="Visited"
-        regionsList={visited}
-        listTestId="visited-states-list"
-        itemTestId={(stateId) => `visited-state-item-${stateId}`}
-      />
-      <VisitedStatesColumn
-        heading="Not Visited"
-        regionsList={notVisited}
-        listTestId="not-visited-states-list"
-        itemTestId={(stateId) => `not-visited-state-item-${stateId}`}
-      />
-    </div>
+    <section data-testid="visited-states-lists">
+      {isCounty ? (
+        <>
+          <h2>Counties in this map area</h2>
+          <p>Move or zoom the map to see other counties. Each list shows up to 50 counties.</p>
+        </>
+      ) : null}
+      <div className="grid">
+        <VisitedStatesColumn
+          heading="Visited"
+          regionsList={visited}
+          listTestId="visited-states-list"
+          itemTestId={(stateId) => `visited-state-item-${stateId}`}
+          maximumRows={isCounty ? 50 : undefined}
+        />
+        <VisitedStatesColumn
+          heading="Not Visited"
+          regionsList={notVisited}
+          listTestId="not-visited-states-list"
+          itemTestId={(stateId) => `not-visited-state-item-${stateId}`}
+          maximumRows={isCounty ? 50 : undefined}
+        />
+      </div>
+    </section>
   );
 }

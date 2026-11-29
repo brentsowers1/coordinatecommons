@@ -9,7 +9,7 @@ jest.mock('../state/sharedState', () => ({
     },
   ],
   useVisitedPlaceIdsByCategory: () => [
-    { 'us-state': {}, 'canada-state': {}, country: {} },
+    { 'us-state': {}, 'us-county': { '06075': true }, 'canada-state': {}, country: {} },
   ],
 }));
 
@@ -21,9 +21,9 @@ jest.mock('../data/placeBoundaries', () => ({
 }));
 
 jest.mock('../state/useVisitedPlacesLoader', () => ({
-  useVisitedPlacesLoader: () => ({
+  useVisitedPlacesLoader: (_session, placeCategory) => ({
     status: 'ready',
-    visitedPlaceIds: {},
+    visitedPlaceIds: placeCategory === 'us-county' ? { '06075': true } : {},
     retry: jest.fn(),
   }),
 }));
@@ -31,7 +31,7 @@ jest.mock('../state/useVisitedPlacesLoader', () => ({
 import { MyPage } from './MyPage';
 
 describe('MyPage public place links', () => {
-  it.each(['us-state', 'canada-state', 'country'])(
+  it.each(['us-state', 'us-county', 'canada-state', 'country'])(
     'shows separate View and Share Link controls for the %s row',
     (placeCategory) => {
       render(<MyPage />);
@@ -47,7 +47,7 @@ describe('MyPage public place links', () => {
     }
   );
 
-  it.each(['us-state', 'canada-state', 'country'])(
+  it.each(['us-state', 'us-county', 'canada-state', 'country'])(
     'copies the public %s URL and confirms the copy',
     async (placeCategory) => {
       const writeText = jest.fn().mockResolvedValue(undefined);
@@ -73,4 +73,12 @@ describe('MyPage public place links', () => {
       expect(confirmation).toHaveStyle('color: rgb(0, 128, 0)');
     }
   );
+
+  it('uses the county catalog total without loading county geometry', () => {
+    render(<MyPage />);
+
+    expect(screen.getByTestId('my-page-visited-count-us-county')).toHaveTextContent('1');
+    const countyRow = screen.getByTestId('my-page-row-us-county');
+    expect(countyRow).toHaveTextContent('3144');
+  });
 });

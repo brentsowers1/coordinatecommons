@@ -43,6 +43,9 @@ export default defineConfig(({ mode }) => {
       'process.env.VISIT_RECORD_API_BASE_URL': JSON.stringify(
         env.VISIT_RECORD_API_BASE_URL || ''
       ),
+      'process.env.COUNTY_BOUNDARIES_API_URL': JSON.stringify(
+        env.COUNTY_BOUNDARIES_API_URL || ''
+      ),
       'process.env.GOOGLE_MAPS_API_KEY': JSON.stringify(env.GOOGLE_MAPS_API_KEY || ''),
       'process.env.COGNITO_USER_POOL_ID': JSON.stringify(env.COGNITO_USER_POOL_ID || ''),
       'process.env.COGNITO_CLIENT_ID': JSON.stringify(env.COGNITO_CLIENT_ID || ''),

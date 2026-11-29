@@ -132,6 +132,7 @@ export function PlaceInfoPanel({
   const placeBoundariesById = React.useMemo(() => buildPlaceBoundariesById(regions), [regions]);
 
   const content = computeInfoPanelContent(infoPanelPlaceId, placeBoundariesById, visitedPlaceIds);
+  const placeLabel = selectedPlaceCategory === 'us-county' ? 'county' : 'state';
 
   // "Saving..." indicator: surfaces the in-flight-save lifecycle that
   // `usePendingPlaceIds`/`useStateBoundaryClickHandler` already track
@@ -165,7 +166,7 @@ export function PlaceInfoPanel({
     >
       {content.placeId == null ? (
         <p data-testid="state-info-panel-placeholder">
-          Hover over or click a state to see its name and visited status.
+          Hover over or click a {placeLabel} to see its name and visited status.
         </p>
       ) : (
         <p data-testid="state-info-panel-content">

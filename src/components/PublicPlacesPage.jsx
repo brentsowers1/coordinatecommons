@@ -4,6 +4,7 @@ import { MapPage } from './MapPage';
 
 const PLACE_CATEGORY_LABELS = {
   'us-state': 'US States',
+  'us-county': 'US Counties',
   'canada-state': 'Canadian Provinces',
   country: 'Countries',
 };
