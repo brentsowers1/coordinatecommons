@@ -21,6 +21,18 @@ import {
   useViewportCountyBoundaries,
 } from '../state/useViewportCountyBoundaries';
 
+// Geographic center of the contiguous United States. This is only used when
+// entering the county map from a viewport too wide for county detail.
+export const COUNTY_INITIAL_CENTER = { lat: 39.8283, lng: -98.5795 };
+
+export function focusCountyMapAtMinimumZoom(map) {
+  if (!map || typeof map.getZoom !== 'function' || map.getZoom() >= COUNTY_MINIMUM_ZOOM) {
+    return;
+  }
+  map.setCenter(COUNTY_INITIAL_CENTER);
+  map.setZoom(COUNTY_MINIMUM_ZOOM);
+}
+
 function countyRegionsFromFeatureCollection(featureCollection) {
   if (!featureCollection || !Array.isArray(featureCollection.features)) {
     return [];
@@ -120,6 +132,15 @@ export function MapView({ onRequestLogin, onRequestSignUp, publicUsername } = {}
   React.useEffect(() => {
     setInfoPanelPlaceId(null);
   }, [selectedPlaceCategory, setInfoPanelPlaceId]);
+
+  // County geometry starts at zoom 5. Preserve an already detailed viewport,
+  // but bring a broad state/country view into the usable county range when
+  // the category changes.
+  React.useEffect(() => {
+    if (isCounty) {
+      focusCountyMapAtMinimumZoom(mapInstance);
+    }
+  }, [isCounty, mapInstance]);
 
   const staticMapLoading =
     !isCounty && (mapScriptLoader.status === 'loading' || regionsLoader.status === 'loading');

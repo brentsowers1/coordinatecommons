@@ -39,7 +39,7 @@ import fc from 'fast-check';
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 
-import { MapView } from './MapView';
+import { MapView, COUNTY_INITIAL_CENTER, focusCountyMapAtMinimumZoom } from './MapView';
 import { useGoogleMapsLoader, GOOGLE_MAPS_SCRIPT_ID } from './useGoogleMapsLoader';
 import { usePlaceBoundariesLoader } from '../data/placeBoundaries';
 import { useSelectedPlaceCategory, useInfoPanelPlaceId, useSession } from '../state/sharedState';
@@ -154,6 +154,34 @@ function getMapScriptTag() {
   expect(scriptTag).not.toBeNull();
   return scriptTag;
 }
+
+describe('MapView county viewport focus', () => {
+  it('centers and zooms outlying map views to the minimum county zoom', () => {
+    const map = {
+      getZoom: jest.fn(() => 3),
+      setCenter: jest.fn(),
+      setZoom: jest.fn(),
+    };
+
+    focusCountyMapAtMinimumZoom(map);
+
+    expect(map.setCenter).toHaveBeenCalledWith(COUNTY_INITIAL_CENTER);
+    expect(map.setZoom).toHaveBeenCalledWith(5);
+  });
+
+  it('preserves a map that is already at county detail', () => {
+    const map = {
+      getZoom: jest.fn(() => 7),
+      setCenter: jest.fn(),
+      setZoom: jest.fn(),
+    };
+
+    focusCountyMapAtMinimumZoom(map);
+
+    expect(map.setCenter).not.toHaveBeenCalled();
+    expect(map.setZoom).not.toHaveBeenCalled();
+  });
+});
 
 describe('MapView - loading UI', () => {
   it('shows the loading indicator while both the map script and the region data are still loading', () => {
