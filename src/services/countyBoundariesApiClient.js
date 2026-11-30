@@ -28,7 +28,9 @@ export async function fetchCountyBoundaries(viewport, signal) {
     } catch {
       // Keep the safe generic message when the error body is not JSON.
     }
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
 
   const geojson = await response.json();

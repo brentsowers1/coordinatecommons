@@ -3,6 +3,7 @@ import { fetchCountyBoundaries } from '../services/countyBoundariesApiClient';
 
 export const COUNTY_MINIMUM_ZOOM = 5;
 const REQUEST_DEBOUNCE_MS = 200;
+const MAXIMUM_SUBDIVISION_DEPTH = 7;
 
 export function countyQualityBucketForZoom(zoom) {
   if (zoom < 5 || zoom > 18) {
@@ -18,6 +19,116 @@ export function countyQualityBucketForZoom(zoom) {
 
 function longitudeSegments(west, east) {
   return east >= west ? [{ west, east }] : [{ west, east: 180 }, { west: -180, east }];
+}
+
+function longitudeSpan(viewport) {
+  return viewport.east >= viewport.west
+    ? viewport.east - viewport.west
+    : viewport.east + 360 - viewport.west;
+}
+
+function normalizeLongitude(longitude) {
+  let normalized = longitude;
+  while (normalized >= 180) normalized -= 360;
+  while (normalized < -180) normalized += 360;
+  return normalized;
+}
+
+/** Splits a viewport along its longer geographic dimension. */
+export function splitCountyViewport(viewport) {
+  const width = longitudeSpan(viewport);
+  const height = viewport.north - viewport.south;
+
+  if (width >= height) {
+    const midpoint = normalizeLongitude(viewport.west + width / 2);
+    return [
+      { ...viewport, east: midpoint },
+      { ...viewport, west: midpoint },
+    ];
+  }
+
+  const midpoint = viewport.south + height / 2;
+  return [
+    { ...viewport, north: midpoint },
+    { ...viewport, south: midpoint },
+  ];
+}
+
+function requestedCoverage(viewport) {
+  return {
+    south: viewport.south,
+    north: viewport.north,
+    longitudeSegments: longitudeSegments(viewport.west, viewport.east),
+  };
+}
+
+/**
+ * Merges successful subrequests. API tiles intentionally overlap, so county
+ * GEOIDs provide the stable key used to eliminate duplicate features.
+ */
+export function mergeCountyBoundaryResponses(responses, viewport) {
+  const featuresByPlaceId = new Map();
+  for (const response of responses) {
+    for (const feature of response.features || []) {
+      const placeId = feature?.properties?.placeId;
+      if (typeof placeId === 'string' && !featuresByPlaceId.has(placeId)) {
+        featuresByPlaceId.set(placeId, feature);
+      }
+    }
+  }
+
+  const firstMetadata = responses[0]?.metadata || {};
+  return {
+    type: 'FeatureCollection',
+    features: [...featuresByPlaceId.values()].sort((left, right) =>
+      left.properties.placeId.localeCompare(right.properties.placeId)
+    ),
+    metadata: {
+      ...firstMetadata,
+      // A split response can only safely cache the requested viewport itself.
+      // Each subrequest has its own buffer, whose overlap differs at every
+      // split edge. Treating their outer envelope as complete would create
+      // gaps after a pan.
+      coverage: requestedCoverage(viewport),
+    },
+  };
+}
+
+/**
+ * Retries a response-size rejection as smaller viewport requests. This keeps
+ * the API's byte limit intact while still showing counties for wide map
+ * canvases at zoom 5. Any non-422 response is surfaced unchanged.
+ */
+export async function fetchCountyViewportWithSubdivision(
+  viewport,
+  signal,
+  fetcher = fetchCountyBoundaries,
+  depth = 0
+) {
+  try {
+    return await fetcher(viewport, signal);
+  } catch (error) {
+    if (error?.status !== 422 || depth >= MAXIMUM_SUBDIVISION_DEPTH || signal?.aborted) {
+      throw error;
+    }
+
+    const [firstViewport, secondViewport] = splitCountyViewport(viewport);
+    // Keep the recursive requests sequential. A maximum-sized subdivision
+    // should not create a burst that exceeds API Gateway's 10 req/s limit.
+    const firstResponse = await fetchCountyViewportWithSubdivision(
+      firstViewport,
+      signal,
+      fetcher,
+      depth + 1
+    );
+    const secondResponse = await fetchCountyViewportWithSubdivision(
+      secondViewport,
+      signal,
+      fetcher,
+      depth + 1
+    );
+    return mergeCountyBoundaryResponses([firstResponse, secondResponse], viewport);
+  }
 }
 
 /** Returns true when the visible map bounds fit within the API's buffered coverage. */
@@ -126,18 +237,32 @@ export function useViewportCountyBoundaries(map, enabled) {
       setStatus('loading');
 
       try {
-        const response = await fetchCountyBoundaries(viewport, controller.signal);
-        if (disposed || controller.signal.aborted || requestRef.current !== activeRequest || generation !== activeRequest.generation) {
+        const response = await fetchCountyViewportWithSubdivision(viewport, controller.signal);
+        if (
+          disposed ||
+          controller.signal.aborted ||
+          requestRef.current !== activeRequest ||
+          generation !== activeRequest.generation
+        ) {
           return;
         }
         responseRef.current = response;
         setFeatureCollection(response);
         setStatus('ready');
       } catch (requestError) {
-        if (disposed || controller.signal.aborted || requestRef.current !== activeRequest || generation !== activeRequest.generation) {
+        if (
+          disposed ||
+          controller.signal.aborted ||
+          requestRef.current !== activeRequest ||
+          generation !== activeRequest.generation
+        ) {
           return;
         }
-        setError(requestError instanceof Error ? requestError.message : 'County boundaries could not be loaded.');
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : 'County boundaries could not be loaded.'
+        );
         setStatus('error');
       }
     };

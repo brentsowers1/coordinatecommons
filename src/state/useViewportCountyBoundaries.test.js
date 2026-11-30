@@ -8,6 +8,9 @@ import { fetchCountyBoundaries } from '../services/countyBoundariesApiClient';
 import {
   COUNTY_MINIMUM_ZOOM,
   coverageContainsViewport,
+  fetchCountyViewportWithSubdivision,
+  mergeCountyBoundaryResponses,
+  splitCountyViewport,
   useViewportCountyBoundaries,
 } from './useViewportCountyBoundaries';
 
@@ -105,6 +108,71 @@ describe('useViewportCountyBoundaries', () => {
       await jest.advanceTimersByTimeAsync(200);
     });
     await waitFor(() => expect(fetchCountyBoundaries).toHaveBeenCalledTimes(2));
+  });
+
+  it('splits an oversized response until each request fits, then de-duplicates its county features', async () => {
+    const tooLarge = new Error('The requested map area returns too much data. Zoom in and try again.');
+    tooLarge.status = 422;
+    const fetcher = jest.fn((viewport) => {
+      if (viewport.east - viewport.west > 15) {
+        return Promise.reject(tooLarge);
+      }
+      return Promise.resolve({
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', properties: { placeId: '06075', name: 'San Francisco County' } },
+          {
+            type: 'Feature',
+            properties: { placeId: `county-${viewport.west}`, name: `County ${viewport.west}` },
+          },
+        ],
+        metadata: { qualityBucket: 'quality-5', vintage: '2026-01-01' },
+      });
+    });
+    const viewport = { west: -125, south: 31, east: -73, north: 47, zoom: 5 };
+
+    const result = await fetchCountyViewportWithSubdivision(viewport, new AbortController().signal, fetcher);
+
+    expect(fetcher).toHaveBeenCalledTimes(7);
+    expect(result.features.filter((feature) => feature.properties.placeId === '06075')).toHaveLength(1);
+    expect(result.metadata.coverage).toEqual({
+      south: 31,
+      north: 47,
+      longitudeSegments: [{ west: -125, east: -73 }],
+    });
+  });
+
+  it('splits viewports across the anti-meridian without creating a world-spanning request', () => {
+    const [westernHalf, easternHalf] = splitCountyViewport({
+      west: 170,
+      south: 10,
+      east: -170,
+      north: 20,
+      zoom: 5,
+    });
+
+    expect(westernHalf).toMatchObject({ west: 170, east: -180 });
+    expect(easternHalf).toMatchObject({ west: -180, east: -170 });
+  });
+
+  it('merges tile-overlap duplicates by county GEOID', () => {
+    const result = mergeCountyBoundaryResponses(
+      [
+        {
+          features: [{ properties: { placeId: '06075', name: 'San Francisco County' } }],
+          metadata: { qualityBucket: 'quality-5' },
+        },
+        {
+          features: [
+            { properties: { placeId: '06075', name: 'San Francisco County' } },
+            { properties: { placeId: '06081', name: 'San Mateo County' } },
+          ],
+        },
+      ],
+      { west: -123, south: 37, east: -122, north: 38, zoom: 5 }
+    );
+
+    expect(result.features.map((feature) => feature.properties.placeId)).toEqual(['06075', '06081']);
   });
 
   it('recognizes wrapped and ordinary buffered longitude coverage', () => {
