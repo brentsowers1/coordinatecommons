@@ -14,7 +14,7 @@ export const config = {
     process.env.VISIT_RECORD_API_BASE_URL || 'https://api.example.com/prod',
   countyBoundariesApiUrl:
     process.env.COUNTY_BOUNDARIES_API_URL ||
-    'https://srjpyskcxg.execute-api.us-east-1.amazonaws.com/county/county-boundaries',
+    'https://re6wjp0g60.execute-api.us-east-1.amazonaws.com/backend/county-boundaries',
   googleMaps: {
     apiKey: process.env.GOOGLE_MAPS_API_KEY || '',
   },
