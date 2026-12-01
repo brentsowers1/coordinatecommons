@@ -32,7 +32,8 @@ jest.mock('../services/authenticationService', () => ({
 import { signUp, confirmSignUp } from '../services/authenticationService';
 
 const USERNAME_EXISTS_MESSAGE = 'That username is already taken.';
-const INVALID_PASSWORD_MESSAGE = 'That password does not meet the requirements.';
+const INVALID_PASSWORD_MESSAGE =
+  'Password must be at least 12 characters and include an uppercase letter, a lowercase letter, a number, and a symbol.';
 const INVALID_CODE_MESSAGE = 'That confirmation code is invalid or has expired.';
 const TIMEOUT_MESSAGE = 'The request could not be completed. Please try again.';
 
@@ -69,6 +70,11 @@ describe('SignUpPage - basic rendering', () => {
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/location/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toHaveAttribute(
+      'aria-describedby',
+      'signup-password-requirements'
+    );
+    expect(screen.getByText(INVALID_PASSWORD_MESSAGE)).toBeInTheDocument();
     expect(screen.getByLabelText(/confirm password/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign up/i })).toBeInTheDocument();
   });

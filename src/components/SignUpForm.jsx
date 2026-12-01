@@ -44,6 +44,9 @@
 import React from 'react';
 import { validateSignUpFields, MAX_LOCATION_LENGTH } from '../services/authenticationService';
 
+export const PASSWORD_REQUIREMENTS_MESSAGE =
+  'Password must be at least 12 characters and include an uppercase letter, a lowercase letter, a number, and a symbol.';
+
 /** Maps a validateSignUpFields() rejection reason to user-facing copy. */
 function messageForValidationReason(reason) {
   if (reason === 'TOO_LONG') {
@@ -150,6 +153,7 @@ export function SignUpForm({ onSubmit, errorMessage = null, submitLabel = 'Sign 
       </div>
       <div>
         <label htmlFor="signup-password">Password</label>
+        <small id="signup-password-requirements">{PASSWORD_REQUIREMENTS_MESSAGE}</small>
         <input
           id="signup-password"
           name="password"
@@ -159,6 +163,7 @@ export function SignUpForm({ onSubmit, errorMessage = null, submitLabel = 'Sign 
           onChange={(event) => setPassword(event.target.value)}
           disabled={isSubmitting}
           autoComplete="new-password"
+          aria-describedby="signup-password-requirements"
         />
       </div>
       <div>

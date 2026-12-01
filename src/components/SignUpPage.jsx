@@ -44,12 +44,12 @@
 // from a previous attempt never lingers into a new one.
 
 import React from 'react';
-import { SignUpForm } from './SignUpForm';
+import { SignUpForm, PASSWORD_REQUIREMENTS_MESSAGE } from './SignUpForm';
 import { SignUpConfirmationForm } from './SignUpConfirmationForm';
 import { signUp, confirmSignUp } from '../services/authenticationService';
 
 const USERNAME_EXISTS_MESSAGE = 'That username is already taken.';
-const INVALID_PASSWORD_MESSAGE = 'That password does not meet the requirements.';
+const INVALID_PASSWORD_MESSAGE = PASSWORD_REQUIREMENTS_MESSAGE;
 const INVALID_CODE_MESSAGE = 'That confirmation code is invalid or has expired.';
 const TIMEOUT_MESSAGE = 'The request could not be completed. Please try again.';
 const SUCCESS_MESSAGE = 'Your confirmation code was verified. You can now log in.';
