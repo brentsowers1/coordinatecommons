@@ -1,8 +1,4 @@
-import {
-  US_COUNTY_TOTAL,
-  US_STATE_COUNTY_TOTALS,
-  stateForCountyPlaceId,
-} from '../data/usStateCounties';
+import { US_STATE_COUNTY_TOTALS, stateForCountyPlaceId } from '../data/usStateCounties';
 
 /**
  * Formats a visited share as a percentage with one decimal place
@@ -30,10 +26,8 @@ export function formatPercentVisited(visitedCount, totalCount) {
  * the map can display.
  *
  * @param {{ [countyPlaceId: string]: true }} [visitedCountyIds]
- * @returns {{
- *   rows: Array<{ stateId: string, name: string, visitedCount: number, totalCount: number }>,
- *   total: { visitedCount: number, totalCount: number }
- * }} rows are ordered by state name.
+ * @returns {Array<{ stateId: string, name: string, visitedCount: number, totalCount: number }>}
+ *   one row per state, ordered by state name.
  */
 export function computeCountyStateBreakdown(visitedCountyIds = {}) {
   const visitedByFips = new Map();
@@ -44,13 +38,10 @@ export function computeCountyStateBreakdown(visitedCountyIds = {}) {
     }
   });
 
-  const rows = US_STATE_COUNTY_TOTALS.map((state) => ({
+  return US_STATE_COUNTY_TOTALS.map((state) => ({
     stateId: state.stateId,
     name: state.name,
     visitedCount: visitedByFips.get(state.fips) ?? 0,
     totalCount: state.countyCount,
   })).sort((left, right) => left.name.localeCompare(right.name));
-
-  const visitedTotal = rows.reduce((sum, row) => sum + row.visitedCount, 0);
-  return { rows, total: { visitedCount: visitedTotal, totalCount: US_COUNTY_TOTAL } };
 }

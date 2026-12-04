@@ -90,9 +90,6 @@ export function MapView({ onRequestLogin, onRequestSignUp, publicUsername } = {}
   const isCounty = selectedPlaceCategory === 'us-county';
   const isReadOnly = Boolean(publicUsername);
   const regionsLoader = usePlaceBoundariesLoader(selectedPlaceCategory, !isCounty);
-  // State outlines are decoration on the county map. If they fail to load,
-  // counties still work, so this loader's status is deliberately ignored.
-  const stateOutlineLoader = usePlaceBoundariesLoader('us-state', isCounty);
   const [mapInstance, setMapInstance] = React.useState(null);
   const countyBoundaries = useViewportCountyBoundaries(mapInstance, isCounty);
   const [session] = useSession();
@@ -208,7 +205,7 @@ export function MapView({ onRequestLogin, onRequestSignUp, publicUsername } = {}
         <StateOutlineOverlay
           key="state-outline"
           map={mapInstance}
-          regions={stateOutlineLoader.placeBoundaries}
+          stateBoundaries={countyBoundaries.featureCollection?.stateBoundaries}
         />
       ) : null}
       {mapInstance && !isCounty ? (

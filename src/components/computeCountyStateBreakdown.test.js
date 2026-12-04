@@ -26,7 +26,7 @@ describe('state and county association data', () => {
 
 describe('computeCountyStateBreakdown', () => {
   it('lists every state ordered by name, with zero for unvisited states', () => {
-    const { rows } = computeCountyStateBreakdown({});
+    const rows = computeCountyStateBreakdown({});
 
     expect(rows).toHaveLength(51);
     expect(rows.map((row) => row.name)).toEqual(rows.map((row) => row.name).slice().sort());
@@ -34,7 +34,7 @@ describe('computeCountyStateBreakdown', () => {
   });
 
   it('counts visited counties in the state their GEOID belongs to', () => {
-    const { rows, total } = computeCountyStateBreakdown({
+    const rows = computeCountyStateBreakdown({
       '06075': true,
       '06037': true,
       '48453': true,
@@ -50,22 +50,14 @@ describe('computeCountyStateBreakdown', () => {
       visitedCount: 1,
       totalCount: 254,
     });
-    expect(total).toEqual({ visitedCount: 3, totalCount: 3144 });
   });
 
   it('ignores IDs that are not counties in a known state', () => {
-    const { total } = computeCountyStateBreakdown({ '72001': true, bogus: true, '06075': true });
+    const rows = computeCountyStateBreakdown({ '72001': true, bogus: true, '06075': true });
 
-    expect(total.visitedCount).toBe(1);
-  });
-
-  it('sums state rows to the national total', () => {
-    const { rows, total } = computeCountyStateBreakdown({ '01001': true });
-
-    expect(rows.reduce((sum, row) => sum + row.totalCount, 0)).toBe(total.totalCount);
+    expect(rows.reduce((sum, row) => sum + row.visitedCount, 0)).toBe(1);
   });
 });
-
 describe('formatPercentVisited', () => {
   it.each([
     [0, 58, '0.0%'],

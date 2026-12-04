@@ -97,7 +97,7 @@ describe('MyPage public place links', () => {
     );
   });
 
-  it('breaks county totals down by state with a United States total', () => {
+  it('breaks county totals down by state', () => {
     render(<MyPage />);
 
     const california = screen.getByTestId('my-page-county-state-row-CA');
@@ -109,11 +109,6 @@ describe('MyPage public place links', () => {
     const texas = screen.getByTestId('my-page-county-state-row-TX');
     expect(texas).toHaveTextContent('254');
     expect(texas).toHaveTextContent('0.0%');
-
-    const total = screen.getByTestId('my-page-county-state-row-total');
-    expect(total.parentElement.firstElementChild).toBe(total);
-    expect(total).toHaveTextContent('United States');
-    expect(total).toHaveTextContent('3144');
-    expect(total).toHaveTextContent('<0.1%');
+    expect(screen.queryByTestId('my-page-county-state-row-total')).not.toBeInTheDocument();
   });
 });

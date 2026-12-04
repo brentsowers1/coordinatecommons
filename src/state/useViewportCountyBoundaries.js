@@ -77,12 +77,30 @@ export function mergeCountyBoundaryResponses(responses, viewport) {
     }
   }
 
+  // State border pieces overlap between tiles in the same way, and are keyed
+  // by their own id.
+  const stateBoundariesById = new Map();
+  for (const response of responses) {
+    for (const feature of response.stateBoundaries?.features || []) {
+      const id = feature?.properties?.id;
+      if (typeof id === 'string' && !stateBoundariesById.has(id)) {
+        stateBoundariesById.set(id, feature);
+      }
+    }
+  }
+
   const firstMetadata = responses[0]?.metadata || {};
   return {
     type: 'FeatureCollection',
     features: [...featuresByPlaceId.values()].sort((left, right) =>
       left.properties.placeId.localeCompare(right.properties.placeId)
     ),
+    stateBoundaries: {
+      type: 'FeatureCollection',
+      features: [...stateBoundariesById.values()].sort((left, right) =>
+        left.properties.id.localeCompare(right.properties.id)
+      ),
+    },
     metadata: {
       ...firstMetadata,
       // A split response can only safely cache the requested viewport itself.

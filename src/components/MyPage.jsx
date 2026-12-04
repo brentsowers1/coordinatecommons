@@ -118,7 +118,7 @@ function CountyStateBreakdown({ visitedCountyIds, status }) {
     return <p role="alert" data-testid="my-page-county-states-error">Counties by state are unavailable.</p>;
   }
 
-  const { rows, total } = computeCountyStateBreakdown(visitedCountyIds);
+  const rows = computeCountyStateBreakdown(visitedCountyIds);
 
   return (
     <table data-testid="my-page-county-states">
@@ -132,12 +132,6 @@ function CountyStateBreakdown({ visitedCountyIds, status }) {
         </tr>
       </thead>
       <tbody>
-        <tr data-testid="my-page-county-state-row-total">
-          <th scope="row">United States</th>
-          <td>{total.visitedCount}</td>
-          <td>{total.totalCount}</td>
-          <td>{formatPercentVisited(total.visitedCount, total.totalCount)}</td>
-        </tr>
         {rows.map((row) => (
           <tr key={row.stateId} data-testid={`my-page-county-state-row-${row.stateId}`}>
             <th scope="row">{row.name}</th>

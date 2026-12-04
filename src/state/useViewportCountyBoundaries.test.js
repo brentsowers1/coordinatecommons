@@ -175,6 +175,27 @@ describe('useViewportCountyBoundaries', () => {
     expect(result.features.map((feature) => feature.properties.placeId)).toEqual(['06075', '06081']);
   });
 
+  it('merges state border pieces by id and tolerates responses without them', () => {
+    const border = (id) => ({ properties: { id }, geometry: { type: 'LineString', coordinates: [] } });
+    const result = mergeCountyBoundaryResponses(
+      [
+        {
+          features: [],
+          stateBoundaries: { type: 'FeatureCollection', features: [border('06-41/0/1'), border('06-41/0/0')] },
+        },
+        { features: [], stateBoundaries: { type: 'FeatureCollection', features: [border('06-41/0/1')] } },
+        { features: [] },
+      ],
+      { west: -123, south: 37, east: -122, north: 38, zoom: 5 }
+    );
+
+    expect(result.stateBoundaries.type).toBe('FeatureCollection');
+    expect(result.stateBoundaries.features.map((feature) => feature.properties.id)).toEqual([
+      '06-41/0/0',
+      '06-41/0/1',
+    ]);
+  });
+
   it('recognizes wrapped and ordinary buffered longitude coverage', () => {
     expect(
       coverageContainsViewport(
