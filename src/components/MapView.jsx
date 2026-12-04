@@ -4,6 +4,7 @@ import { usePlaceBoundariesLoader } from '../data/placeBoundaries';
 import { GoogleMapCanvas } from './GoogleMapCanvas';
 import { StateBoundaryOverlay } from './StateBoundaryOverlay';
 import { CountyBoundaryOverlay } from './CountyBoundaryOverlay';
+import { StateOutlineOverlay } from './StateOutlineOverlay';
 import { PlaceInfoPanel } from './PlaceInfoPanel';
 import { PlaceVisitStatusLists } from './PlaceVisitStatusLists';
 import { LoginPromptBanner } from './LoginPromptBanner';
@@ -89,6 +90,9 @@ export function MapView({ onRequestLogin, onRequestSignUp, publicUsername } = {}
   const isCounty = selectedPlaceCategory === 'us-county';
   const isReadOnly = Boolean(publicUsername);
   const regionsLoader = usePlaceBoundariesLoader(selectedPlaceCategory, !isCounty);
+  // State outlines are decoration on the county map. If they fail to load,
+  // counties still work, so this loader's status is deliberately ignored.
+  const stateOutlineLoader = usePlaceBoundariesLoader('us-state', isCounty);
   const [mapInstance, setMapInstance] = React.useState(null);
   const countyBoundaries = useViewportCountyBoundaries(mapInstance, isCounty);
   const [session] = useSession();
@@ -198,6 +202,13 @@ export function MapView({ onRequestLogin, onRequestSignUp, publicUsername } = {}
           onCountyBoundaryClick={onPlaceBoundaryClick}
           readOnly={isReadOnly}
           visitedPlaceIdsOverride={isReadOnly ? displayedVisitedPlaceIds : undefined}
+        />
+      ) : null}
+      {mapInstance && isCounty ? (
+        <StateOutlineOverlay
+          key="state-outline"
+          map={mapInstance}
+          regions={stateOutlineLoader.placeBoundaries}
         />
       ) : null}
       {mapInstance && !isCounty ? (

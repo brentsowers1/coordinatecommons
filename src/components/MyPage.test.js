@@ -81,4 +81,39 @@ describe('MyPage public place links', () => {
     const countyRow = screen.getByTestId('my-page-row-us-county');
     expect(countyRow).toHaveTextContent('3144');
   });
+
+  it.each([
+    // placeBoundaries mock yields 1 region per category and visited ids are
+    // only set for counties, so percentages are deterministic.
+    ['us-state', '0.0%'],
+    ['canada-state', '0.0%'],
+    ['country', '0.0%'],
+    ['us-county', '<0.1%'],
+  ])('shows a percent visited for the %s row', (placeCategory, expected) => {
+    render(<MyPage />);
+
+    expect(screen.getByTestId(`my-page-percent-visited-${placeCategory}`)).toHaveTextContent(
+      expected
+    );
+  });
+
+  it('breaks county totals down by state with a United States total', () => {
+    render(<MyPage />);
+
+    const california = screen.getByTestId('my-page-county-state-row-CA');
+    expect(california).toHaveTextContent('California');
+    expect(california).toHaveTextContent('1');
+    expect(california).toHaveTextContent('58');
+    expect(california).toHaveTextContent('1.7%');
+
+    const texas = screen.getByTestId('my-page-county-state-row-TX');
+    expect(texas).toHaveTextContent('254');
+    expect(texas).toHaveTextContent('0.0%');
+
+    const total = screen.getByTestId('my-page-county-state-row-total');
+    expect(total.parentElement.firstElementChild).toBe(total);
+    expect(total).toHaveTextContent('United States');
+    expect(total).toHaveTextContent('3144');
+    expect(total).toHaveTextContent('<0.1%');
+  });
 });
