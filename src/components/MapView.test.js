@@ -39,7 +39,12 @@ import fc from 'fast-check';
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 
-import { MapView, COUNTY_INITIAL_CENTER, focusCountyMapAtMinimumZoom } from './MapView';
+import {
+  MapView,
+  COUNTY_INITIAL_CENTER,
+  focusCountyMapAtMinimumZoom,
+  countyRegionsFromFeatureCollection,
+} from './MapView';
 import { useGoogleMapsLoader, GOOGLE_MAPS_SCRIPT_ID } from './useGoogleMapsLoader';
 import { usePlaceBoundariesLoader } from '../data/placeBoundaries';
 import { useSelectedPlaceCategory, useInfoPanelPlaceId, useSession } from '../state/sharedState';
@@ -180,6 +185,22 @@ describe('MapView county viewport focus', () => {
 
     expect(map.setCenter).not.toHaveBeenCalled();
     expect(map.setZoom).not.toHaveBeenCalled();
+  });
+});
+
+describe('MapView county names', () => {
+  it('appends the state abbreviation to each county name', () => {
+    const regions = countyRegionsFromFeatureCollection({
+      features: [
+        { properties: { placeId: '51059', name: 'Fairfax County' } },
+        { properties: { placeId: '06075', name: 'San Francisco County' } },
+      ],
+    });
+
+    expect(regions.map(({ placeId, name }) => ({ placeId, name }))).toEqual([
+      { placeId: '51059', name: 'Fairfax County, VA' },
+      { placeId: '06075', name: 'San Francisco County, CA' },
+    ]);
   });
 });
 

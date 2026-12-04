@@ -87,3 +87,17 @@ export function stateForCountyPlaceId(countyPlaceId) {
   }
   return STATE_BY_FIPS.get(countyPlaceId.slice(0, 2));
 }
+
+/**
+ * Appends the county's state abbreviation to its name, e.g.
+ * "Fairfax County" with place ID "51059" becomes "Fairfax County, VA".
+ * Returns the name unchanged when the state cannot be derived from the ID.
+ *
+ * @param {string} countyPlaceId - e.g. "51059"
+ * @param {string} name - e.g. "Fairfax County"
+ * @returns {string}
+ */
+export function formatCountyNameWithState(countyPlaceId, name) {
+  const state = stateForCountyPlaceId(countyPlaceId);
+  return state ? `${name}, ${state.stateId}` : name;
+}

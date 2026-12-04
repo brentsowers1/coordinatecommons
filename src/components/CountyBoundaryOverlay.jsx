@@ -7,8 +7,12 @@ import {
 import { resolveFillColor } from './resolveFillColor';
 import { useIsHoverCapable } from './PlaceInfoPanel';
 
+export const DEFAULT_COUNTY_FILL_OPACITY = 0.6;
+// The hovered county is less transparent than the others so it stands out.
+export const HOVERED_COUNTY_FILL_OPACITY = 0.9;
+
 const COUNTY_STYLE = {
-  fillOpacity: 0.6,
+  fillOpacity: DEFAULT_COUNTY_FILL_OPACITY,
   strokeColor: '#000000',
   strokeOpacity: 0.8,
   strokeWeight: 1,
@@ -58,11 +62,17 @@ export function CountyBoundaryOverlay({
 
     const mouseOverListener = map.data.addListener('mouseover', (event) => {
       if (isHoverCapableRef.current) {
+        // overrideStyle layers on top of the style function, so it survives
+        // the setStyle call that recolors counties when visited places change.
+        map.data.overrideStyle(event.feature, { fillOpacity: HOVERED_COUNTY_FILL_OPACITY });
         setInfoPanelPlaceIdRef.current(event.feature.getProperty('placeId'));
       }
     });
-    const mouseOutListener = map.data.addListener('mouseout', () => {
+    const mouseOutListener = map.data.addListener('mouseout', (event) => {
       if (isHoverCapableRef.current) {
+        if (event?.feature) {
+          map.data.revertStyle(event.feature);
+        }
         setInfoPanelPlaceIdRef.current(null);
       }
     });
@@ -83,6 +93,7 @@ export function CountyBoundaryOverlay({
       mouseOverListener.remove();
       mouseOutListener.remove();
       clickListener.remove();
+      map.data.revertStyle();
       map.data.setStyle(null);
     };
   }, [map]);

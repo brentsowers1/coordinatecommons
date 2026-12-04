@@ -11,6 +11,8 @@ import {
   StateBoundaryOverlay,
   DEFAULT_STROKE_WEIGHT,
   HOVERED_STROKE_WEIGHT,
+  DEFAULT_FILL_OPACITY,
+  HOVERED_FILL_OPACITY,
 } from './StateBoundaryOverlay';
 import {
   useInfoPanelPlaceId,
@@ -274,12 +276,12 @@ describe('StateBoundaryOverlay - smoke test', () => {
     act(() => {
       map.trigger('mousemove', { latLng: { lat: 0, lng: 0 } });
     });
-    expect(caPolygon.setOptions).toHaveBeenCalledWith({ strokeWeight: HOVERED_STROKE_WEIGHT });
+    expect(caPolygon.setOptions).toHaveBeenCalledWith({ strokeWeight: HOVERED_STROKE_WEIGHT, fillOpacity: HOVERED_FILL_OPACITY });
 
     act(() => {
       map.trigger('mouseout', {});
     });
-    expect(caPolygon.setOptions).toHaveBeenCalledWith({ strokeWeight: DEFAULT_STROKE_WEIGHT });
+    expect(caPolygon.setOptions).toHaveBeenCalledWith({ strokeWeight: DEFAULT_STROKE_WEIGHT, fillOpacity: DEFAULT_FILL_OPACITY });
   });
 
   it('un-thickens the previous region and thickens the new region when the mouse moves directly between regions', () => {
@@ -293,7 +295,7 @@ describe('StateBoundaryOverlay - smoke test', () => {
     act(() => {
       map.trigger('mousemove', { latLng: { lat: 0, lng: 0 } }); // hits CA
     });
-    expect(caPolygon.setOptions).toHaveBeenCalledWith({ strokeWeight: HOVERED_STROKE_WEIGHT });
+    expect(caPolygon.setOptions).toHaveBeenCalledWith({ strokeWeight: HOVERED_STROKE_WEIGHT, fillOpacity: HOVERED_FILL_OPACITY });
 
     caPolygon.setOptions.mockClear();
     nvPolygon.setOptions.mockClear();
@@ -302,8 +304,36 @@ describe('StateBoundaryOverlay - smoke test', () => {
       map.trigger('mousemove', { latLng: { lat: 25, lng: 25 } }); // hits NV directly
     });
 
-    expect(caPolygon.setOptions).toHaveBeenCalledWith({ strokeWeight: DEFAULT_STROKE_WEIGHT });
-    expect(nvPolygon.setOptions).toHaveBeenCalledWith({ strokeWeight: HOVERED_STROKE_WEIGHT });
+    expect(caPolygon.setOptions).toHaveBeenCalledWith({ strokeWeight: DEFAULT_STROKE_WEIGHT, fillOpacity: DEFAULT_FILL_OPACITY });
+    expect(nvPolygon.setOptions).toHaveBeenCalledWith({ strokeWeight: HOVERED_STROKE_WEIGHT, fillOpacity: HOVERED_FILL_OPACITY });
+  });
+
+  it('makes the hovered region less transparent than the others and restores it when the mouse leaves', () => {
+    const polygons = setUpFakeGoogleMaps();
+    const map = makeFakeMap();
+
+    render(<StateBoundaryOverlay map={map} regions={REGIONS} />);
+
+    expect(HOVERED_FILL_OPACITY).toBeGreaterThan(DEFAULT_FILL_OPACITY);
+    const [caPolygon, nvPolygon] = polygons;
+
+    act(() => {
+      map.trigger('mousemove', { latLng: { lat: 0, lng: 0 } }); // hits CA
+    });
+    expect(caPolygon.setOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ fillOpacity: HOVERED_FILL_OPACITY })
+    );
+    // The region that is not hovered is never made less transparent.
+    expect(nvPolygon.setOptions).not.toHaveBeenCalledWith(
+      expect.objectContaining({ fillOpacity: HOVERED_FILL_OPACITY })
+    );
+
+    act(() => {
+      map.trigger('mouseout', {});
+    });
+    expect(caPolygon.setOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fillOpacity: DEFAULT_FILL_OPACITY })
+    );
   });
 });
 
@@ -436,7 +466,7 @@ describe('StateBoundaryOverlay - Property 21 (touch-only devices)', () => {
     );
   });
 
-  it('never changes any polygon strokeWeight on mousemove/mouseout, on hover-incapable devices (Requirement 10.9)', () => {
+  it('never changes any polygon strokeWeight or fillOpacity on mousemove/mouseout, on hover-incapable devices (Requirement 10.9)', () => {
     const polygons = setUpFakeGoogleMaps();
     const map = makeFakeMap();
 
@@ -450,7 +480,9 @@ describe('StateBoundaryOverlay - Property 21 (touch-only devices)', () => {
 
     polygons.forEach((polygon) => {
       const strokeWeightCalls = polygon.setOptions.mock.calls.filter(
-        ([options]) => Object.prototype.hasOwnProperty.call(options, 'strokeWeight')
+        ([options]) =>
+          Object.prototype.hasOwnProperty.call(options, 'strokeWeight') ||
+          Object.prototype.hasOwnProperty.call(options, 'fillOpacity')
       );
       expect(strokeWeightCalls).toHaveLength(0);
     });

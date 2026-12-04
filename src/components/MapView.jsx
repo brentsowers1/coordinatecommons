@@ -1,6 +1,7 @@
 import React from 'react';
 import { useGoogleMapsLoader } from './useGoogleMapsLoader';
 import { usePlaceBoundariesLoader } from '../data/placeBoundaries';
+import { formatCountyNameWithState } from '../data/usStateCounties';
 import { GoogleMapCanvas } from './GoogleMapCanvas';
 import { StateBoundaryOverlay } from './StateBoundaryOverlay';
 import { CountyBoundaryOverlay } from './CountyBoundaryOverlay';
@@ -34,7 +35,7 @@ export function focusCountyMapAtMinimumZoom(map) {
   map.setZoom(COUNTY_MINIMUM_ZOOM);
 }
 
-function countyRegionsFromFeatureCollection(featureCollection) {
+export function countyRegionsFromFeatureCollection(featureCollection) {
   if (!featureCollection || !Array.isArray(featureCollection.features)) {
     return [];
   }
@@ -44,7 +45,11 @@ function countyRegionsFromFeatureCollection(featureCollection) {
       name: feature?.properties?.name,
       polygons: [],
     }))
-    .filter((region) => typeof region.placeId === 'string' && typeof region.name === 'string');
+    .filter((region) => typeof region.placeId === 'string' && typeof region.name === 'string')
+    .map((region) => ({
+      ...region,
+      name: formatCountyNameWithState(region.placeId, region.name),
+    }));
 }
 
 function StaticMapFailure({ mapScriptLoader, regionsLoader, onRequestLogin, onRequestSignUp, isReadOnly }) {

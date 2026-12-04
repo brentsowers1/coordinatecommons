@@ -49,6 +49,20 @@ export const DEFAULT_STROKE_WEIGHT = 1;
 // cartoonish.
 export const HOVERED_STROKE_WEIGHT = 3;
 
+// Fill opacity for polygons that are not hovered, and for the hovered
+// polygon. The hovered place is less transparent so it stands out.
+export const DEFAULT_FILL_OPACITY = 0.6;
+export const HOVERED_FILL_OPACITY = 0.9;
+
+const DEFAULT_POLYGON_HOVER_OPTIONS = {
+  strokeWeight: DEFAULT_STROKE_WEIGHT,
+  fillOpacity: DEFAULT_FILL_OPACITY,
+};
+const HOVERED_POLYGON_HOVER_OPTIONS = {
+  strokeWeight: HOVERED_STROKE_WEIGHT,
+  fillOpacity: HOVERED_FILL_OPACITY,
+};
+
 /**
  * Converts one ring of `[lng, lat]` pairs (the `Region.polygons` shape,
  * see `stateBoundaries.js`) into the `{ lat, lng }` objects expected by
@@ -157,7 +171,7 @@ export function StateBoundaryOverlay({
         paths: regionToPaths(region),
         map,
         fillColor: resolveFillColor(region.placeId, visitedStateIds),
-        fillOpacity: 0.6,
+        fillOpacity: DEFAULT_FILL_OPACITY,
         strokeColor: '#000000',
         strokeOpacity: 0.8,
         strokeWeight: DEFAULT_STROKE_WEIGHT,
@@ -183,14 +197,15 @@ export function StateBoundaryOverlay({
         // Requirement 10.9: un-thicken the previously hovered region's
         // border and thicken the newly hovered region's border, via
         // setOptions on the existing polygons (no recreation), mirroring
-        // the fillColor-update effect's imperative style.
+        // the fillColor-update effect's imperative style. The hovered
+        // region's fill is also made less transparent.
         const previousPolygon = polygonsByStateIdRef.current[lastHoveredStateIdRef.current];
         if (previousPolygon) {
-          previousPolygon.setOptions({ strokeWeight: DEFAULT_STROKE_WEIGHT });
+          previousPolygon.setOptions(DEFAULT_POLYGON_HOVER_OPTIONS);
         }
         const nextPolygon = polygonsByStateIdRef.current[hitStateId];
         if (nextPolygon) {
-          nextPolygon.setOptions({ strokeWeight: HOVERED_STROKE_WEIGHT });
+          nextPolygon.setOptions(HOVERED_POLYGON_HOVER_OPTIONS);
         }
 
         lastHoveredStateIdRef.current = hitStateId;
@@ -204,7 +219,7 @@ export function StateBoundaryOverlay({
       }
       const previousPolygon = polygonsByStateIdRef.current[lastHoveredStateIdRef.current];
       if (previousPolygon) {
-        previousPolygon.setOptions({ strokeWeight: DEFAULT_STROKE_WEIGHT });
+        previousPolygon.setOptions(DEFAULT_POLYGON_HOVER_OPTIONS);
       }
       lastHoveredStateIdRef.current = null;
       setInfoPanelStateIdRef.current(null);
