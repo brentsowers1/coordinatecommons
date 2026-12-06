@@ -57,11 +57,22 @@ This is the second version of the app - vibe coded with a combination of Claude 
 | `npm run lint` | Lints the project with ESLint. |
 | `npm run build` | Runs ESLint, then creates an optimized production build in `dist/`. |
 | `npm run preview` | Serves the existing production build locally. Run `npm run build` first. |
-| `npm run test:e2e` | Builds the app in development mode, serves the built files on port 4173, and runs the Playwright end-to-end suite in Chromium. |
+| `npm run test:e2e` | Builds the app in development mode, serves the built files on port 5173, and runs the Playwright end-to-end suite in Chromium. |
 
 ## End-to-end testing
 
-The Playwright test is a real integration test. It loads the live Google Maps JavaScript API, signs in through Cognito, and creates then removes a visited-state record through the configured Visit Record API. Use a dedicated test account, not a personal account.
+The Playwright tests are real integration tests. They load the live Google Maps JavaScript API, the county boundary API and the Visit Record API, and sign in through Cognito. They mark and unmark real visited states and counties for the test account. Use a dedicated test account, not a personal account.
+
+| Spec | Covers | Needs credentials |
+| --- | --- | --- |
+| `toggleVisitedStatePersists.spec.js` | Marking a US state, persistence across reloads, My Page counts | Yes |
+| `toggleVisitedCountyPersists.spec.js` | Marking a US county, persistence, My Page county table, shared county view | Yes |
+| `toggleVisitedCountyPersists.spec.js` (borders) | County and state borders, hover and marks while zooming, panning and crossing the minimum zoom | No |
+| `myPageSharing.spec.js` | My Page Edit, View and Share Link actions, and what a signed-out visitor sees on a shared link | Yes, except the unknown-user tests |
+
+The suite serves the app on port 5173, not Vite preview's default 4173. The county and CORS-preflight Lambdas accept only the origins in the SAM template's `AllowedOrigins` parameter (the production domains, `http://localhost:5173` and `http://127.0.0.1:5173`). Any other origin makes every county request fail. Stop `npm run dev` before running the suite, since both use that port.
+
+The specs share one test account and change its data, so Playwright runs them one at a time.
 
 Before the first run, install Playwright's Chromium browser:
 
@@ -81,7 +92,7 @@ Then run:
 npm run test:e2e
 ```
 
-The test also needs the application settings described in [Setup](#setup), including a `GOOGLE_MAPS_API_KEY` that allows requests from `http://localhost:4173`. Put that local-development key in `.env.development.local`.
+The test also needs the application settings described in [Setup](#setup), including a `GOOGLE_MAPS_API_KEY` that allows requests from `http://localhost:5173`. Put that local-development key in `.env.development.local`.
 
 ## Production build
 

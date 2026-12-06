@@ -23,7 +23,15 @@
 // `"type": "commonjs"` setting.
 const { defineConfig, devices } = require('@playwright/test');
 
-const PREVIEW_PORT = 4173;
+// Port 5173, not Vite preview's default 4173: the deployed backend's county
+// and CORS-preflight Lambdas only accept the exact browser origins in the
+// SAM template's `AllowedOrigins` parameter (the production domains plus
+// `http://localhost:5173` and `http://127.0.0.1:5173`). Any other origin gets
+// a 403 / CORS failure from every county request and every authenticated
+// call that triggers a preflight. If `npm run dev` is already running on this
+// port, stop it first: `--strictPort` makes the preview fail rather than
+// silently pick another port.
+const PREVIEW_PORT = 5173;
 const PREVIEW_URL = `http://localhost:${PREVIEW_PORT}`;
 
 module.exports = defineConfig({
@@ -40,7 +48,12 @@ module.exports = defineConfig({
   // flaking on slower machines/connections.
   timeout: 60_000,
 
-  fullyParallel: true,
+  // Every spec signs in as the same real Cognito test account and mutates
+  // that account's real visited-place records, so spec files must not run
+  // concurrently: parallel workers would race each other's saves and the
+  // My Page counts they compare against.
+  fullyParallel: false,
+  workers: 1,
 
   // Automatically builds and serves the actual production bundle before
   // tests start, and tears it down after -- this is the whole point of
@@ -58,7 +71,7 @@ module.exports = defineConfig({
   // referrer restriction (or explicitly allows localhost) -- the key in
   // plain `.env` is restricted (in Google Cloud Console) to the
   // production domain and Google's Maps JS API rejects requests from
-  // `http://localhost:4173` with `RefererNotAllowedMapError`, which this
+  // `http://localhost:4173` (the preview default, since replaced by 5173) with `RefererNotAllowedMapError`, which this
   // suite hit when first run against the unmodified `.env` key. Every
   // other `.env` value (Cognito settings, the Visit_Record_API URL) is
   // left as-is -- this is a real integration test against the real
