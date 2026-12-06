@@ -42,6 +42,7 @@ const {
   readMyPageVisitedCount,
   openMyPage,
   openHome,
+  assertSharedLinkLookupWorks,
   navigateWithinApp,
 } = require('./mapHelpers');
 
@@ -55,7 +56,7 @@ const TARGET_STATE_LAT_LNG = { lat: 31.0, lng: -99.0 };
 
 // Three login+map-ready cycles plus two reloads, each with real network
 // round trips, comfortably exceed playwright.config.js's 60s default.
-test.setTimeout(180_000);
+test.setTimeout(90_000);
 
 /**
  * Page coordinates of `TARGET_STATE_LAT_LNG` on the initial map view. The
@@ -111,7 +112,16 @@ test.describe('toggling a visited state persists through the real Visit_Record_A
     ({ username, password } = loadTestCredentials());
   });
 
-  test('mark, reload+verify, unmark, reload+verify', async ({ page }) => {
+  test('mark, reload+verify, unmark, reload+verify', async ({ page, request }) => {
+    // The final signed-out share step needs the account's public lookup row.
+    // Check now, but still run everything else, then fail at the end.
+    let sharedLinkProblem = null;
+    try {
+      await assertSharedLinkLookupWorks(request, username);
+    } catch (error) {
+      sharedLinkProblem = error;
+    }
+
     await page.goto('/');
     await waitForMapReady(page);
     await expect(page).toHaveTitle('Coordinate Commons');
@@ -210,6 +220,13 @@ test.describe('toggling a visited state persists through the real Visit_Record_A
     // My Page returns to the original count.
     await openMyPage(page);
     expect(await readMyPageVisitedCount(page, 'us-state')).toBe(baselineUsStateCount);
+
+    // Everything above has cleaned up after itself; if the shared-link lookup
+    // cannot work for this account, report that instead of waiting on
+    // responses that will never come.
+    if (sharedLinkProblem) {
+      throw sharedLinkProblem;
+    }
 
     // The share URL uses the public username route. Verify it while
     // genuinely signed out, waiting for both unauthenticated backend calls

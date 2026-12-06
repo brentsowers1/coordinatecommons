@@ -306,6 +306,56 @@ async function selectPlaceCategory(page, placeCategory) {
 }
 
 /**
+ * Reads one value from the env files Vite loads for `--mode development`
+ * (the mode playwright.config.js builds with), later files winning.
+ */
+function readAppEnvValue(name) {
+  const fs = require('fs');
+  const path = require('path');
+  let value = null;
+  for (const fileName of ['.env', '.env.local', '.env.development', '.env.development.local']) {
+    const filePath = path.join(__dirname, '..', fileName);
+    if (!fs.existsSync(filePath)) continue;
+    for (const line of fs.readFileSync(filePath, 'utf8').split(/\r?\n/)) {
+      const match = new RegExp(`^${name}=(.*)$`).exec(line.trim());
+      if (match) value = match[1].trim();
+    }
+  }
+  return value;
+}
+
+/**
+ * Fails fast, with the actual reason, unless the account's shared links can
+ * work. A shared link `/places/<username>/<category>` first resolves the
+ * username to a user id through the public `/user-attribute-public` lookup,
+ * which reads the backend's UserAttributes table. That row is created only by
+ * `POST /user-attribute` (SaveUserAttribute). Without it the lookup returns
+ * 500 "No user attributes found" and the shared page shows a load error, so
+ * every later step would just time out waiting for a response.
+ *
+ * @param {import('@playwright/test').APIRequestContext} request
+ * @param {string} username
+ */
+async function assertSharedLinkLookupWorks(request, username) {
+  const baseUrl = readAppEnvValue('VISIT_RECORD_API_BASE_URL');
+  if (!baseUrl) {
+    throw new Error('VISIT_RECORD_API_BASE_URL is not set in .env, so the shared-link lookup cannot be checked.');
+  }
+  const response = await request.get(
+    `${baseUrl}/user-attribute-public?username=${encodeURIComponent(username)}`
+  );
+  if (response.status() !== 200) {
+    const body = await response.text().catch(() => '');
+    throw new Error(
+      `Shared links cannot work for "${username}": the public username lookup returned ` +
+        `${response.status()} ${body.slice(0, 120)}. The backend's UserAttributes table has no ` +
+        'row for this account. That row is created only by POST /user-attribute ' +
+        '(SaveUserAttribute), which the frontend does not call.'
+    );
+  }
+}
+
+/**
  * Client-side navigation to `path` without a full page load, used for
  * nested URLs: `vite preview` has no production-host-style SPA fallback for
  * them, so a plain `page.goto('/places/...')` would 404. This drives the
@@ -338,5 +388,6 @@ module.exports = {
   openMyPage,
   openHome,
   selectPlaceCategory,
+  assertSharedLinkLookupWorks,
   navigateWithinApp,
 };

@@ -42,6 +42,7 @@ const {
   openMyPage,
   openHome,
   selectPlaceCategory,
+  assertSharedLinkLookupWorks,
   navigateWithinApp,
 } = require('./mapHelpers');
 const {
@@ -163,7 +164,7 @@ async function expectCountyListsShow(page, visited) {
 
 test.describe('county borders while zooming and panning', () => {
   test('borders, hover and marks stay correct across zoom, pan and the minimum zoom', async ({ page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(90_000);
     const entries = trackCountyResponses(page);
 
     await page.goto('/');
@@ -292,9 +293,19 @@ test.describe('toggling a visited county persists through the real Visit_Record_
     await settleCountyMapAtWorkingZoom(page, entries);
   }
 
-  test('mark, reload+verify, shared view, unmark, reload+verify', async ({ page, browser, baseURL }) => {
-    test.setTimeout(360_000);
+  test('mark, reload+verify, shared view, unmark, reload+verify', async ({ page, browser, baseURL, request }) => {
+    test.setTimeout(120_000);
     const entries = trackCountyResponses(page);
+
+    // The shared-view step needs the account's public lookup row. Check now,
+    // but still run (and clean up after) the rest, then fail at the end, so
+    // a missing row cannot leave the county marked.
+    let sharedLinkProblem = null;
+    try {
+      await assertSharedLinkLookupWorks(request, username);
+    } catch (error) {
+      sharedLinkProblem = error;
+    }
 
     await page.goto('/');
     await waitForMapReady(page);
@@ -367,42 +378,45 @@ test.describe('toggling a visited county persists through the real Visit_Record_
     // --- Step 3: the shared link shows the mark to a signed-out visitor ---
     const guestContext = await browser.newContext({ baseURL });
     try {
-      const guestPage = await guestContext.newPage();
-      const guestEntries = trackCountyResponses(guestPage);
-      const guestWrites = [];
-      guestPage.on('request', (request) => {
-        if (request.method() !== 'GET' && request.url().includes('/visit')) {
-          guestWrites.push(`${request.method()} ${request.url()}`);
-        }
-      });
+      // Skipped (and reported at the end) when the lookup row is missing.
+      if (!sharedLinkProblem) {
+        const guestPage = await guestContext.newPage();
+        const guestEntries = trackCountyResponses(guestPage);
+        const guestWrites = [];
+        guestPage.on('request', (request) => {
+          if (request.method() !== 'GET' && request.url().includes('/visit')) {
+            guestWrites.push(`${request.method()} ${request.url()}`);
+          }
+        });
 
-      await guestPage.goto('/');
-      await waitForMapReady(guestPage);
-      const publicVisitsResponse = guestPage.waitForResponse(
-        (response) => response.url().includes('/visit-public?') && response.url().includes('us-county')
-      );
-      await navigateWithinApp(guestPage, `/places/${encodeURIComponent(username)}/us-county`);
-      await waitForMapReady(guestPage);
-      expect((await publicVisitsResponse).status()).toBe(200);
-      await expect(guestPage.getByTestId('public-places-page')).toBeVisible();
-      await settleCountyMapAtWorkingZoom(guestPage, guestEntries);
+        await guestPage.goto('/');
+        await waitForMapReady(guestPage);
+        const publicVisitsResponse = guestPage.waitForResponse(
+          (response) => response.url().includes('/visit-public?') && response.url().includes('us-county')
+        );
+        await navigateWithinApp(guestPage, `/places/${encodeURIComponent(username)}/us-county`);
+        await waitForMapReady(guestPage);
+        expect((await publicVisitsResponse).status()).toBe(200);
+        await expect(guestPage.getByTestId('public-places-page')).toBeVisible();
+        await settleCountyMapAtWorkingZoom(guestPage, guestEntries);
 
-      const guestTarget = await targetCountyPosition(guestPage);
-      await guestPage.mouse.move(guestTarget.x - 4, guestTarget.y - 4);
-      await guestPage.mouse.move(guestTarget.x, guestTarget.y);
-      await expect(guestPage.getByTestId('state-info-panel-content')).toHaveText(expectedInfoPanelText(true), {
-        timeout: 10_000,
-      });
-      await expectPolygonColor(guestPage, guestTarget, VISITED_FILL_COLOR);
-      await expect(guestPage.getByTestId(`visited-state-item-${TARGET_COUNTY.placeId}`)).toBeVisible();
-      await expectCountyBordersPainted(guestPage, guestEntries, { label: 'on the shared map' });
+        const guestTarget = await targetCountyPosition(guestPage);
+        await guestPage.mouse.move(guestTarget.x - 4, guestTarget.y - 4);
+        await guestPage.mouse.move(guestTarget.x, guestTarget.y);
+        await expect(guestPage.getByTestId('state-info-panel-content')).toHaveText(expectedInfoPanelText(true), {
+          timeout: 10_000,
+        });
+        await expectPolygonColor(guestPage, guestTarget, VISITED_FILL_COLOR);
+        await expect(guestPage.getByTestId(`visited-state-item-${TARGET_COUNTY.placeId}`)).toBeVisible();
+        await expectCountyBordersPainted(guestPage, guestEntries, { label: 'on the shared map' });
 
-      // The shared map is read-only: a click changes nothing and saves nothing.
-      await guestPage.mouse.click(guestTarget.x, guestTarget.y);
-      await guestPage.waitForTimeout(1000);
-      await expect(guestPage.getByTestId('state-info-panel-content')).toHaveText(expectedInfoPanelText(true));
-      await expectPolygonColor(guestPage, guestTarget, VISITED_FILL_COLOR);
-      expect(guestWrites).toEqual([]);
+        // The shared map is read-only: a click changes nothing and saves nothing.
+        await guestPage.mouse.click(guestTarget.x, guestTarget.y);
+        await guestPage.waitForTimeout(1000);
+        await expect(guestPage.getByTestId('state-info-panel-content')).toHaveText(expectedInfoPanelText(true));
+        await expectPolygonColor(guestPage, guestTarget, VISITED_FILL_COLOR);
+        expect(guestWrites).toEqual([]);
+      }
     } finally {
       await guestContext.close();
     }
@@ -435,5 +449,10 @@ test.describe('toggling a visited county persists through the real Visit_Record_
     await openMyPage(page);
     expect(await readMyPageVisitedCount(page, 'us-county')).toBe(baselineCountyCount);
     expect(await readMyPageCountyStateVisited(page, TARGET_COUNTY.stateId)).toBe(baselineStateRowCount);
+
+    // Cleanup is done; now report that the shared-view step could not run.
+    if (sharedLinkProblem) {
+      throw sharedLinkProblem;
+    }
   });
 });

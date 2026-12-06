@@ -29,6 +29,7 @@ const {
   readMyPageVisitedCount,
   openMyPage,
   openHome,
+  assertSharedLinkLookupWorks,
   navigateWithinApp,
 } = require('./mapHelpers');
 const { trackCountyResponses, waitForCountyResponse } = require('./countyMapHelpers');
@@ -93,7 +94,7 @@ test.describe('My Page sharing, signed in', () => {
     context,
     baseURL,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(60_000);
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL });
 
     await page.goto('/');
@@ -133,8 +134,12 @@ test.describe('My Page sharing, signed in', () => {
     page,
     browser,
     baseURL,
+    request,
   }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(90_000);
+    // Nothing here works without the account's shared-link lookup row, so
+    // say so up front instead of timing out later.
+    await assertSharedLinkLookupWorks(request, username);
 
     await page.goto('/');
     await waitForMapReady(page);

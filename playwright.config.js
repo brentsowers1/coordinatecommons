@@ -54,6 +54,15 @@ module.exports = defineConfig({
   // My Page counts they compare against.
   fullyParallel: false,
   workers: 1,
+  // Hard ceiling for the WHOLE run, including the build/serve step. The
+  // suite makes real network calls, so a hung Google Maps load or API call
+  // would otherwise stall it indefinitely. Playwright stops the run, reports
+  // what finished, and tears down the preview server when this is hit. Raise
+  // it if specs are added.
+  globalTimeout: 6 * 60_000,
+  // Default wait for each assertion. Slower real-network waits pass their own
+  // explicit `timeout`.
+  expect: { timeout: 10_000 },
 
   // Automatically builds and serves the actual production bundle before
   // tests start, and tears it down after -- this is the whole point of
@@ -93,6 +102,10 @@ module.exports = defineConfig({
 
   use: {
     baseURL: PREVIEW_URL,
+    // A click/fill/goto that never resolves would otherwise wait out the
+    // whole per-test timeout.
+    actionTimeout: 20_000,
+    navigationTimeout: 30_000,
     trace: 'on-first-retry',
   },
 
