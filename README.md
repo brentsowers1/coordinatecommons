@@ -72,6 +72,8 @@ The Playwright tests are real integration tests. They load the live Google Maps 
 
 The suite serves the app on port 5173, not Vite preview's default 4173. The county and CORS-preflight Lambdas accept only the origins in the SAM template's `AllowedOrigins` parameter (the production domains, `http://localhost:5173` and `http://127.0.0.1:5173`). Any other origin makes every county request fail. Stop `npm run dev` before running the suite, since both use that port.
 
+The backend is behind an AWS WAF rule of about 300 requests per source IP per 5 minutes. A full run makes roughly 90 counted requests plus CORS preflights, so **three or four runs within five minutes get your IP blocked**. A blocked request gets a 403 with no CORS headers, which the browser reports only as `net::ERR_FAILED`, so tests fail with errors like "Your visited places could not be loaded". Before anything runs, `e2e/globalSetup.js` makes one request and stops with an explanation if it gets a 403. If you hit the block, wait about five minutes without running anything, since every attempt while blocked extends it.
+
 The specs share one test account and change its data, so Playwright runs them one at a time. The run has a 6 minute ceiling (`globalTimeout` in `playwright.config.js`) and a full run normally takes about a minute.
 
 Shared links (`/places/<username>/<category>`) first look the username up through `GET /user-attribute-public`, which reads the backend's `UserAttributes` table. The test account needs a row there, which is created only by `POST /user-attribute`. Without it the shared-link steps fail up front with a message saying so.

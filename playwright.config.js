@@ -60,6 +60,9 @@ module.exports = defineConfig({
   // what finished, and tears down the preview server when this is hit. Raise
   // it if specs are added.
   globalTimeout: 6 * 60_000,
+  // One cheap request before anything runs, to stop early with an explanation
+  // if the backend's WAF is already blocking this machine (see the file).
+  globalSetup: require.resolve('./e2e/globalSetup.js'),
   // Default wait for each assertion. Slower real-network waits pass their own
   // explicit `timeout`.
   expect: { timeout: 10_000 },

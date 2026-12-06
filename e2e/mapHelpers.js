@@ -256,18 +256,36 @@ async function logIn(page, username, password, { reusePersistedSession = false }
 
   // Fail with the actual reason when Cognito rejects the login, instead of
   // waiting out a timeout on a logout link that will never appear.
+  // The login form's own error is a `role="alert"` inside the form. Scope to
+  // it: once signed in, other alerts can appear on the map page (for example
+  // "visited places could not be loaded"), and an unscoped alert locator would
+  // match both and fail with a strict-mode error instead of the real cause.
   const loggedIn = page.getByTestId('nav-logout-link');
-  const loginError = page.getByRole('alert');
-  await expect(loggedIn.or(loginError)).toBeVisible({ timeout: 20_000 });
-  if (await loginError.isVisible()) {
+  const loginError = page.locator('form').getByRole('alert');
+  await expect(loggedIn.or(loginError).first()).toBeVisible({ timeout: 20_000 });
+  if (!(await loggedIn.isVisible())) {
     throw new Error(
-      `Login was rejected by the app: "${(await loginError.textContent()).trim()}" ` +
+      `Login was rejected by the app: "${(await loginError.first().textContent()).trim()}" ` +
         'Check that E2E_TEST_USERNAME / E2E_TEST_PASSWORD in ' +
         'e2e/.env.e2e-credentials.local belong to an account in the Cognito ' +
         'user pool the app is built against (COGNITO_USER_POOL_ID in .env).'
     );
   }
   await waitForMapReady(page);
+  // A signed-in map that cannot load the user's places means every later
+  // assertion would be about missing data, not the feature under test. Say
+  // so directly. The usual cause is the backend's WAF rate limit blocking
+  // this IP after several runs in a short time.
+  const loadError = page.getByTestId('visited-states-load-error');
+  await page.waitForTimeout(500);
+  if (await loadError.isVisible()) {
+    throw new Error(
+      'Signed in, but the map reports "Your visited places could not be loaded." The ' +
+        'backend call failed. If a recent run made many requests, the backend WAF ' +
+        '(about 300 requests per IP per 5 minutes) may be blocking this IP: wait about ' +
+        '5 minutes without running anything, then rerun.'
+    );
+  }
 }
 
 /**
@@ -389,5 +407,6 @@ module.exports = {
   openHome,
   selectPlaceCategory,
   assertSharedLinkLookupWorks,
+  readAppEnvValue,
   navigateWithinApp,
 };
