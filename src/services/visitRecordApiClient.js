@@ -38,6 +38,10 @@ function buildVisitListUrl(placeCategory) {
   return `${buildVisitUrl()}?placeType=${encodeURIComponent(placeCategory)}`;
 }
 
+function buildUserAttributesUrl() {
+  return `${config.visitRecordApiBaseUrl}/user-attribute`;
+}
+
 function buildPublicUserAttributesUrl(username) {
   return `${config.visitRecordApiBaseUrl}/user-attribute-public?username=${encodeURIComponent(
     username
@@ -194,6 +198,38 @@ export async function saveVisitedPlace(session, placeCategory, placeId, visited)
       }),
     },
     buildVisitUrl(),
+    session.accessToken
+  );
+}
+
+/**
+ * Creates or updates the signed-in user's record in the backend's
+ * UserAttributes table via `POST /user-attribute`. The backend takes the
+ * username and user id from the verified token and stores only the
+ * attributes it allows (`AllowPublicAccess`, `LastLogin`). The row it
+ * creates is what lets a shared link (`/places/<username>/<category>`)
+ * resolve the username to a user id, see `listPublicVisitedPlaces`.
+ *
+ * Resolves immediately (and issues no network call) when `session` is
+ * `null`.
+ *
+ * @param {object|null} session
+ * @param {{ AllowPublicAccess?: boolean, LastLogin?: string }} attributes
+ * @returns {Promise<object|void>}
+ * @throws {{ kind: 'AUTH_ERROR' | 'TIMEOUT' | 'FAILURE' }}
+ */
+export async function saveUserAttributes(session, attributes) {
+  if (!session) {
+    return;
+  }
+
+  return performRequest(
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(attributes),
+    },
+    buildUserAttributesUrl(),
     session.accessToken
   );
 }

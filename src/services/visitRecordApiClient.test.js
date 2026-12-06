@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import {
   listPublicVisitedPlaces,
   listVisitedPlaces,
+  saveUserAttributes,
   saveVisitedPlace,
 } from './visitRecordApiClient';
 
@@ -24,6 +25,7 @@ describe('visitRecordApiClient', () => {
     expect(typeof listPublicVisitedPlaces).toBe('function');
     expect(typeof listVisitedPlaces).toBe('function');
     expect(typeof saveVisitedPlace).toBe('function');
+    expect(typeof saveUserAttributes).toBe('function');
   });
 
   it('listVisitedPlaces resolves to an empty array without calling fetch when session is null', async () => {
@@ -450,5 +452,46 @@ describe('visitRecordApiClient', () => {
         { numRuns: 100 }
       );
     });
+  });
+});
+
+describe('saveUserAttributes', () => {
+  it('resolves without calling fetch when session is null', async () => {
+    const fetchSpy = jest.fn();
+    global.fetch = fetchSpy;
+
+    await expect(saveUserAttributes(null, { LastLogin: 'x' })).resolves.toBeUndefined();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('POSTs the attributes as JSON to /user-attribute with the session token as Authorization', async () => {
+    const fetchSpy = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({}),
+    });
+    global.fetch = fetchSpy;
+    const session = { username: 'alice', accessToken: 'token-123', expiresAt: 1 };
+
+    await saveUserAttributes(session, { LastLogin: '2026-12-05T00:00:00.000Z' });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url.endsWith('/user-attribute')).toBe(true);
+    expect(url).not.toContain('user-attribute-public');
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('token-123');
+    expect(init.headers['Content-Type']).toBe('application/json');
+    expect(JSON.parse(init.body)).toEqual({ LastLogin: '2026-12-05T00:00:00.000Z' });
+  });
+
+  it('classifies a 401 as an AUTH_ERROR and other failures as FAILURE', async () => {
+    const session = { username: 'alice', accessToken: 'token-123', expiresAt: 1 };
+
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 401, json: () => Promise.resolve({}) });
+    await expect(saveUserAttributes(session, {})).rejects.toEqual({ kind: 'AUTH_ERROR' });
+
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) });
+    await expect(saveUserAttributes(session, {})).rejects.toEqual({ kind: 'FAILURE' });
   });
 });

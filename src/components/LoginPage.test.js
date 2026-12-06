@@ -34,6 +34,10 @@ jest.mock('../services/authenticationService', () => ({
 }));
 
 import { login } from '../services/authenticationService';
+jest.mock('../services/visitRecordApiClient', () => ({
+  saveUserAttributes: jest.fn(),
+}));
+import { saveUserAttributes } from '../services/visitRecordApiClient';
 
 const INVALID_CREDENTIALS_MESSAGE = 'The username or password is invalid.';
 const TIMEOUT_MESSAGE = 'The login attempt could not be completed. Please try again.';
@@ -61,6 +65,8 @@ function fillValidCredentials() {
 
 beforeEach(() => {
   login.mockReset();
+  saveUserAttributes.mockReset();
+  saveUserAttributes.mockResolvedValue({});
   render(<ResetSharedState />);
 });
 
@@ -167,5 +173,77 @@ describe('LoginPage - sign-up link (Requirement 12.1)', () => {
     fireEvent.click(signUpLink);
 
     expect(onRequestSignUp).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LoginPage - saving user attributes on login', () => {
+  const loginResult = { username: 'alice', accessToken: 'token-123', expiresAt: Date.now() + 100000 };
+
+  it('saves the user attributes with the new session, including LastLogin, after a successful login', async () => {
+    login.mockResolvedValue(loginResult);
+    render(
+      <>
+        <LoginPage />
+        <SessionProbe />
+      </>
+    );
+    fillValidCredentials();
+    fireEvent.click(screen.getByRole('button', { name: /log in/i }));
+
+    await waitFor(() => expect(saveUserAttributes).toHaveBeenCalledTimes(1));
+    const [session, attributes] = saveUserAttributes.mock.calls[0];
+    expect(session).toEqual(
+      expect.objectContaining({ username: 'alice', accessToken: 'token-123' })
+    );
+    expect(Object.keys(attributes)).toEqual(['LastLogin']);
+    expect(new Date(attributes.LastLogin).toISOString()).toBe(attributes.LastLogin);
+    expect(screen.getByTestId('session-probe')).toHaveTextContent('has-session');
+  });
+
+  it('does not save user attributes when the login fails', async () => {
+    login.mockRejectedValue({ kind: 'INVALID_CREDENTIALS' });
+    render(<LoginPage />);
+    fillValidCredentials();
+    fireEvent.click(screen.getByRole('button', { name: /log in/i }));
+
+    await screen.findByRole('alert');
+    expect(saveUserAttributes).not.toHaveBeenCalled();
+  });
+
+  it('still signs the user in, with no error shown, when saving the attributes fails', async () => {
+    login.mockResolvedValue(loginResult);
+    saveUserAttributes.mockRejectedValue({ kind: 'FAILURE' });
+    render(
+      <>
+        <LoginPage />
+        <SessionProbe />
+      </>
+    );
+    fillValidCredentials();
+    fireEvent.click(screen.getByRole('button', { name: /log in/i }));
+
+    await waitFor(() => expect(saveUserAttributes).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByTestId('session-probe')).toHaveTextContent('has-session')
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('does not wait for the save to finish before completing the login', async () => {
+    login.mockResolvedValue(loginResult);
+    saveUserAttributes.mockReturnValue(new Promise(() => {}));
+    render(
+      <>
+        <LoginPage />
+        <SessionProbe />
+      </>
+    );
+    fillValidCredentials();
+    fireEvent.click(screen.getByRole('button', { name: /log in/i }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('session-probe')).toHaveTextContent('has-session')
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: /log in/i })).not.toBeDisabled());
   });
 });

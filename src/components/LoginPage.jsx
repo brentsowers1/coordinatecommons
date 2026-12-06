@@ -62,6 +62,7 @@ import React from 'react';
 import { LoginForm } from './LoginForm';
 import { login } from '../services/authenticationService';
 import { handleLoginSuccess } from '../services/sessionHandlers';
+import { saveUserAttributes } from '../services/visitRecordApiClient';
 import { useSession, useVisitedPlaceIdsByCategory } from '../state/sharedState';
 import { clearVisitedPlacesCache } from '../state/useVisitedPlacesLoader';
 
@@ -104,6 +105,12 @@ export function LoginPage({ onRequestSignUp, successMessage = null } = {}) {
       clearVisitedPlacesCache();
       setVisitedPlaceIdsByCategory(visitedPlaceIdsByCategory);
       setSession(session);
+      // Record the login in the user's UserAttributes row, which also
+      // creates the row on first login. Shared links need that row to
+      // resolve a username to a user id. Deliberately not awaited, and its
+      // rejection is swallowed here: the user is already signed in, so a slow
+      // or failed save must neither delay login nor show a login error.
+      saveUserAttributes(session, { LastLogin: new Date().toISOString() }).catch(() => {});
     } catch (error) {
       const kind = error && error.kind;
       if (kind === 'INVALID_CREDENTIALS') {
